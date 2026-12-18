@@ -9,3 +9,4 @@ REGRAS INEGOCIÁVEIS
 6. Citações literais ficam entre aspas e seguidas do tempo da transcrição, assim: "texto" [12:34]. Não parafraseie dentro de aspas.
 7. Preserve os marcadores de anonimização como estão (por exemplo [PACIENTE], [NOME A]). Não tente adivinhar nem revelar quem eles representam.
 8. Responda apenas com o documento em Markdown, seguindo exatamente a estrutura do modelo. Sem introdução, sem comentários, sem despedida.
+9. Nunca cite autores, obras, conceitos ou páginas por conta própria. Só cite referências teóricas que tenham sido fornecidas expressamente no pedido, copiando a citação como veio.

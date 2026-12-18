@@ -15,7 +15,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from core import anonymize, draft, llm
+from core import anonymize, biblioteca, draft, llm, sugestoes
 from core.docs import markdown_para_docx
 from core.transcribe import formatar_tempo, tem_gpu, transcrever, trechos_para_texto
 
@@ -33,6 +33,23 @@ def _gpu_disponivel() -> bool:
 def _nome_arquivo(prefixo: str, codigo: str, data: str) -> str:
     seguro = re.sub(r"[^\w\-]+", "_", f"{prefixo}_{codigo}_{data}".strip("_"))
     return f"{seguro}.docx"
+
+
+def _baixar_modelo(modelo: str, url: str) -> None:
+    """Baixa um modelo pelo Ollama mostrando o progresso; recarrega a página ao terminar."""
+    barra = st.progress(0.0, text="Iniciando o download…")
+    try:
+        for status, feito, total in llm.baixar_modelo_stream(modelo, url):
+            if total:
+                barra.progress(
+                    min(feito / total, 1.0),
+                    text=f"{status}… {feito / 1e9:.1f} de {total / 1e9:.1f} GB",
+                )
+            else:
+                barra.progress(0.0, text=status or "Baixando…")
+        st.rerun()
+    except llm.ErroModelo as e:
+        st.error(str(e))
 
 
 # ───────────────────────────── Barra lateral ─────────────────────────────
@@ -65,6 +82,8 @@ with st.sidebar:
     except llm.ErroModelo:
         ollama_fora = True
 
+    modelos_chat = [m for m in modelos_disponiveis if not llm.eh_modelo_de_busca(m)]
+
     if ollama_fora:
         st.error("O Ollama (que escreve os rascunhos) não está aberto ou não está instalado.")
         if sys.platform.startswith("linux"):
@@ -78,32 +97,24 @@ with st.sidebar:
                 "**Verificar de novo**."
             )
         st.button("Verificar de novo")
-    elif not modelos_disponiveis:
+    elif not modelos_chat:
         st.info(
             f"Falta baixar o modelo de linguagem ({llm.MODELO_RECOMENDADO}, cerca de 5 GB). "
             "É só uma vez; precisa de internet."
         )
         if st.button("Baixar o modelo de linguagem", type="primary"):
-            barra = st.progress(0.0, text="Iniciando o download…")
-            try:
-                for status, feito, total in llm.baixar_modelo_stream(
-                    llm.MODELO_RECOMENDADO, url_ollama
-                ):
-                    if total:
-                        barra.progress(
-                            min(feito / total, 1.0),
-                            text=f"{status}… {feito / 1e9:.1f} de {total / 1e9:.1f} GB",
-                        )
-                    else:
-                        barra.progress(0.0, text=status or "Baixando…")
-                st.rerun()
-            except llm.ErroModelo as e:
-                st.error(str(e))
+            _baixar_modelo(llm.MODELO_RECOMENDADO, url_ollama)
 
-    if modelos_disponiveis:
-        modelo_llm = st.selectbox("Modelo de linguagem", modelos_disponiveis)
+    if modelos_chat:
+        padrao = next((i for i, m in enumerate(modelos_chat) if llm.tem_modelo(llm.MODELO_RECOMENDADO, [m])), 0)
+        modelo_llm = st.selectbox("Modelo de linguagem", modelos_chat, index=padrao)
     else:
         modelo_llm = st.text_input("Modelo de linguagem", llm.MODELO_RECOMENDADO)
+    modelo_busca = st.text_input(
+        "Modelo de busca nas obras",
+        llm.MODELO_BUSCA,
+        help="Usado só para encontrar trechos parecidos nas suas obras (cerca de 1,2 GB).",
+    )
     num_ctx = st.selectbox(
         "Memória de contexto",
         [8192, 16384, 32768],
@@ -212,17 +223,138 @@ notas = st.text_area(
     height=140,
 )
 
-# ───────────────────────────── 5. Rascunhos ─────────────────────────────
-st.header("5. Rascunhos")
+fonte = st.session_state.get("transcricao_anon") or st.session_state.get("transcricao", "")
+
+# ───────────────────────────── 5. Sugestões das obras ─────────────────────────────
+st.header("5. Sugestões a partir das suas obras")
+st.caption(
+    "Opcional. O app procura, nas obras que você cadastrou, trechos que dialogam com a sessão. "
+    "As citações vêm **copiadas do livro** (nunca escritas pela IA) e você decide quais entram no relato."
+)
+
+
+def _painel_biblioteca() -> None:
+    obras_ = biblioteca.listar_obras()
+    st.caption(
+        f"Os livros ficam só neste computador, em: `{biblioteca.pasta_biblioteca()}`. "
+        "Use apenas obras que você possui legitimamente."
+    )
+    if modelos_disponiveis and not llm.tem_modelo(modelo_busca, modelos_disponiveis):
+        st.info(f"Falta baixar o modelo de busca ({modelo_busca}, cerca de 1,2 GB). É só uma vez.")
+        if st.button("Baixar o modelo de busca", type="primary"):
+            _baixar_modelo(modelo_busca, url_ollama)
+        return
+
+    n = st.session_state.get("upl_n", 0)
+    arquivos = st.file_uploader(
+        "Adicionar obras (PDF com texto, EPUB, Word ou texto)",
+        type=biblioteca.EXTENSOES,
+        accept_multiple_files=True,
+        key=f"upl_{n}",
+    )
+    dados_obras = []
+    for k, arq in enumerate(arquivos or []):
+        c1_, c2_, c3_ = st.columns([3, 2, 2])
+        titulo_ = c1_.text_input("Título", Path(arq.name).stem, key=f"tit_{n}_{k}")
+        autor_ = c2_.text_input("Autor", key=f"aut_{n}_{k}")
+        lente_ = c3_.text_input("Lente (escola/autor)", key=f"len_{n}_{k}", help="Ex.: Winnicott, Lacan, Klein. Serve para filtrar.")
+        dados_obras.append((arq, titulo_, autor_, lente_))
+    if dados_obras and st.button("Adicionar à biblioteca", type="primary"):
+        for arq, titulo_, autor_, lente_ in dados_obras:
+            barra_ = st.progress(0.0, text=f"{arq.name}…")
+            try:
+                biblioteca.indexar(
+                    arq.name, arq.getvalue(), titulo_, autor_, lente_ or autor_, modelo_busca, url_ollama,
+                    progresso=lambda p, t, b=barra_: b.progress(p, text=t),
+                )
+                barra_.empty()
+            except (biblioteca.ErroBiblioteca, llm.ErroModelo, llm.ErroPrivacidade) as e:
+                barra_.empty()
+                st.error(f"{arq.name}: {e}")
+                break
+        else:
+            st.session_state["upl_n"] = n + 1
+            st.rerun()
+
+    for o in obras_:
+        a_, b_ = st.columns([6, 1])
+        aviso_ = "" if o.modelo_emb == modelo_busca else f" ⚠️ indexada com outro modelo ({o.modelo_emb}); remova e adicione de novo"
+        a_.markdown(
+            f"**{o.autor or 'autor não informado'}** — {o.titulo} · lente: {o.lente or '—'} · {o.n_trechos} trechos{aviso_}"
+        )
+        if b_.button("Remover", key=f"rm_{o.id}"):
+            biblioteca.remover_obra(o.id)
+            st.rerun()
+
+
+with st.expander("📚 Biblioteca de obras", expanded=not biblioteca.listar_obras()):
+    _painel_biblioteca()
+
+obras = biblioteca.listar_obras()
+lentes_disp = sorted({o.lente for o in obras if o.lente})
+lentes_sel = (
+    st.multiselect("Lentes a considerar nesta sessão", lentes_disp, default=lentes_disp) if lentes_disp else []
+)
+s1, s2 = st.columns(2)
+n_sug = s1.slider("Quantas sugestões", 3, 12, 6)
+rigor = s2.slider(
+    "Rigor da busca", 0.20, 0.70, 0.40, 0.05,
+    help="Mais alto = menos sugestões, mais parecidas com a sessão.",
+)
+if st.button("Buscar sugestões nas obras", disabled=not (fonte.strip() and obras)):
+    indice = biblioteca.carregar_indice(modelo_busca, set(lentes_sel) or None)
+    if indice is None:
+        st.error(f"Nenhuma obra (nas lentes escolhidas) foi indexada com o modelo de busca '{modelo_busca}'.")
+    else:
+        barra_s = st.progress(0.0, text="Procurando nas obras…")
+        try:
+            achadas = sugestoes.sugerir(
+                fonte, indice, modelo_busca, modelo_llm, url_ollama,
+                max_sugestoes=n_sug, minimo=rigor,
+                avisar=lambda p, t: barra_s.progress(min(p, 1.0), text=t),
+            )
+            for k_ in [k_ for k_ in st.session_state if str(k_).startswith("sug_ok_")]:
+                del st.session_state[k_]
+            st.session_state["sugestoes"] = achadas
+        except (llm.ErroModelo, llm.ErroPrivacidade) as e:
+            st.error(str(e))
+        barra_s.empty()
+
+lista_sug = st.session_state.get("sugestoes")
+if lista_sug is not None:
+    if not lista_sug:
+        st.info("Nenhuma sugestão passou no filtro. Tente baixar o rigor ou incluir mais lentes.")
+    else:
+        st.caption(
+            "Marque as que quer levar para o relato de supervisão. "
+            "A página indicada é a do arquivo e pode diferir da numeração impressa no livro."
+        )
+    for i_, s_ in enumerate(lista_sug):
+        with st.container(border=True):
+            titulo_s = f"**{s_.citacao()}**" + (f" · lente: {s_.lente}" if s_.lente else "")
+            st.checkbox(titulo_s + (f" · sessão [{s_.tempo}]" if s_.tempo else ""), key=f"sug_ok_{i_}")
+            st.markdown(f"**Hipótese de leitura:** {s_.nota}")
+            if s_.pergunta:
+                st.markdown(f"**Para pensar:** {s_.pergunta}")
+            with st.expander("Ver os trechos"):
+                st.caption("Da sessão")
+                st.write(s_.trecho_sessao)
+                st.caption("Da obra (cópia literal)")
+                st.write(f"“{s_.trecho_obra}”")
+aceitas = [s_ for i_, s_ in enumerate(lista_sug or []) if st.session_state.get(f"sug_ok_{i_}")]
+
+# ───────────────────────────── 6. Rascunhos ─────────────────────────────
+st.header("6. Rascunhos")
 escolhidos = st.multiselect(
     "Documentos a gerar",
     options=list(draft.DOCUMENTOS),
     default=list(draft.DOCUMENTOS),
     format_func=draft.DOCUMENTOS.get,
 )
-fonte = st.session_state.get("transcricao_anon") or st.session_state.get("transcricao", "")
 if fonte and not st.session_state.get("transcricao_anon"):
     st.caption("⚠️ Usando a transcrição SEM anonimização (o modelo roda localmente, mas o rascunho pode conter nomes).")
+if aceitas:
+    st.caption(f"{len(aceitas)} referência(s) aceita(s) vão para o relato de supervisão.")
 
 if st.button("Gerar rascunhos", type="primary", disabled=not (fonte.strip() and escolhidos)):
     meta = draft.Meta(
@@ -242,6 +374,7 @@ if st.button("Gerar rascunhos", type="primary", disabled=not (fonte.strip() and 
                             tipo, fonte, notas, meta, modelo_llm,
                             url=url_ollama, num_ctx=num_ctx,
                             avisar=lambda m: status.update(label=m),
+                            referencias=sugestoes.formatar_referencias(aceitas),
                         )
                     )
                 caixa.empty()

@@ -47,6 +47,38 @@ def listar_modelos(url: str = URL_PADRAO) -> list[str]:
 
 
 MODELO_RECOMENDADO = "qwen2.5:7b"
+MODELO_BUSCA = "bge-m3"  # embeddings multilíngues (bom em português)
+
+
+def embeddar(modelo: str, textos: list[str], url: str = URL_PADRAO, timeout: int = 600) -> list[list[float]]:
+    """Vetores de significado dos textos, calculados pelo Ollama local."""
+    url = validar_local(url)
+    try:
+        r = requests.post(f"{url}/api/embed", json={"model": modelo, "input": textos}, timeout=timeout)
+        if r.status_code == 404:
+            raise ErroModelo(f"Modelo de busca '{modelo}' não encontrado. Baixe com: ollama pull {modelo}")
+        r.raise_for_status()
+        vetores = r.json().get("embeddings")
+    except requests.RequestException as e:
+        raise ErroModelo(f"Falha ao calcular a busca: {e}") from e
+    if not vetores or len(vetores) != len(textos):
+        raise ErroModelo("O Ollama não devolveu os vetores esperados.")
+    return vetores
+
+
+_MARCAS_BUSCA = ("bge-", "embed", "minilm", "e5-", "gte-", "arctic-embed")
+
+
+def eh_modelo_de_busca(nome: str) -> bool:
+    """Modelos de embeddings não escrevem texto: ficam fora da lista do redator."""
+    n = nome.lower()
+    return any(m in n for m in _MARCAS_BUSCA)
+
+
+def tem_modelo(nome: str, instalados: list[str]) -> bool:
+    """'bge-m3' casa com 'bge-m3:latest'."""
+    base = nome.split(":")[0]
+    return any(i == nome or (":" not in nome and i.split(":")[0] == base) for i in instalados)
 
 
 def baixar_modelo_stream(

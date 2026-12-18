@@ -21,6 +21,9 @@
 ## Hipóteses de leitura (a serem avaliadas pelo analista)
 [2 a 4 hipóteses escritas como pergunta ou possibilidade, cada uma ancorada em um trecho citado. Marque cada uma com "Hipótese:". Nenhuma pode ser apresentada como conclusão.]
 
+## Referências teóricas (escolhidas pelo analista)
+[Liste SOMENTE as referências aceitas fornecidas, cada uma com a citação exatamente como veio, o tempo da sessão a que se liga e uma linha dizendo, como hipótese, o ponto de contato. Se nenhuma foi fornecida, escreva: [nenhuma selecionada].]
+
 ## Dúvidas clínicas para levar à supervisão
 [Perguntas abertas sobre manejo, transferência, intervenções ou rumos do caso. Priorize as que as notas do analista já apontam.]
 

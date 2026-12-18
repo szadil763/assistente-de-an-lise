@@ -51,15 +51,25 @@ def preencher_cabecalho(modelo: str, meta: Meta) -> str:
     )
 
 
-def montar_prompt(tipo: str, transcricao: str, notas: str, meta: Meta) -> tuple[str, str]:
+def montar_prompt(
+    tipo: str, transcricao: str, notas: str, meta: Meta, referencias: str = ""
+) -> tuple[str, str]:
     modelo = preencher_cabecalho(ler_modelo(tipo), meta)
     sistema = instrucoes_gerais(meta.termo)
+    bloco_ref = ""
+    if tipo == "supervisao":
+        bloco_ref = (
+            "REFERÊNCIAS ACEITAS PELO ANALISTA (use SOMENTE estas na seção de referências, "
+            "copiando a CITAÇÃO exatamente como está; não acrescente nenhuma outra obra, autor ou página):\n"
+            f"{referencias.strip() or '[nenhuma selecionada]'}\n\n"
+        )
     usuario = (
         "ESTRUTURA A SEGUIR (preencha cada seção; o texto entre colchetes é instrução, "
         "não deve aparecer na resposta):\n\n"
         f"{modelo}\n\n"
         "NOTAS DO ANALISTA (prioridade):\n"
         f"{notas.strip() or '[sem notas]'}\n\n"
+        f"{bloco_ref}"
         "TRANSCRIÇÃO (com tempos entre colchetes; sem identificação de quem fala):\n"
         f"{transcricao.strip()}\n"
     )
@@ -126,6 +136,7 @@ def gerar_stream(
     url: str = llm.URL_PADRAO,
     num_ctx: int = 16384,
     avisar: Callable[[str], None] | None = None,
+    referencias: str = "",
 ) -> Iterator[str]:
     """Gera o rascunho aos poucos. Sessões muito longas passam por resumo em partes."""
     material = transcricao
@@ -135,7 +146,7 @@ def gerar_stream(
             "com falas literais e tempos preservados.)\n\n"
             + resumir_partes(transcricao, modelo, url, num_ctx, meta.termo, avisar)
         )
-    sistema, usuario = montar_prompt(tipo, material, notas, meta)
+    sistema, usuario = montar_prompt(tipo, material, notas, meta, referencias)
     if avisar:
         avisar(f"Escrevendo {DOCUMENTOS.get(tipo, tipo).lower()}…")
     yield from llm.conversar_stream(modelo, sistema, usuario, url=url, num_ctx=num_ctx)

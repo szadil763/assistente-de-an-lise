@@ -45,7 +45,23 @@ Para **atualizar**, baixe e instale a versão nova por cima. Para **desinstalar*
 2. Envie o áudio e clique em **Transcrever**. Confira e corrija o texto.
 3. Informe os nomes a ocultar e clique em **Aplicar anonimização**. Leia o resultado.
 4. Escreva suas notas (elas têm prioridade sobre a transcrição).
-5. **Gerar rascunhos**, ajuste o texto e baixe o Word.
+5. *(Opcional)* **Sugestões a partir das suas obras:** veja abaixo.
+6. **Gerar rascunhos**, ajuste o texto e baixe o Word.
+
+### Sugestões a partir das suas obras
+
+1. Abra **Biblioteca de obras**, envie seus livros e artigos (PDF com texto, EPUB, Word ou texto) e informe título, autor e a **lente** (escola ou autor de referência, como Winnicott ou Lacan). A lente serve para escolher, em cada sessão, quais autores considerar. Na primeira vez o app baixa o modelo de busca (cerca de 1,2 GB).
+2. Em cada sessão, clique em **Buscar sugestões nas obras**. O app procura trechos das suas obras que dialogam com o que foi dito e mostra cada um com uma **hipótese de leitura** e uma **pergunta para pensar**.
+3. Marque as que quer levar para o relato de supervisão. Só elas aparecem na seção *Referências teóricas*.
+
+Como o app evita citação inventada:
+- A citação (autor, obra, página e trecho) é **copiada do seu livro**, nunca escrita pela IA.
+- A IA só escreve a nota e a pergunta, e pode descartar a sugestão quando a relação é fraca.
+- O relato de supervisão é proibido de citar qualquer coisa que você não tenha aceitado.
+- A página mostrada é a do arquivo PDF e pode diferir da numeração impressa no livro.
+- PDFs digitalizados (só imagem) não funcionam: é preciso um PDF com texto selecionável.
+
+Os livros ficam só no seu computador, na pasta de dados do usuário (Windows: `%APPDATA%\AssistenteDeSessao`; Linux: `~/.local/share/assistente-de-sessao`). Atualizar ou desinstalar o app **não apaga** a biblioteca. Use apenas obras que você possui legitimamente.
 
 ### Áudio do celular
 
@@ -61,7 +77,8 @@ Ficam na pasta `modelos/` dentro da pasta do app e são arquivos de texto (no Wi
 
 - A transcrição **não separa quem fala**. O rascunho sinaliza `[trecho incerto]` quando não dá para saber.
 - A anonimização automática não pega apelidos, diminutivos e referências indiretas. Sempre leia antes de gerar.
-- Ainda não há sugestões a partir das obras (etapa 2), memória por paciente (etapa 3) nem laudo (etapa 4).
+- As sugestões das obras são ponto de partida para pensar, não interpretação do caso. Quanto melhor o texto do PDF, melhor a busca.
+- Ainda não há memória por paciente (etapa 3) nem laudo (etapa 4).
 - O rascunho é apoio de redação. Quem revisa, assina e responde pelo documento é o analista.
 - Este repositório é público: **nunca** envie áudios, transcrições ou relatórios de pacientes para ele. O `.gitignore` bloqueia os formatos mais comuns, mas o cuidado é seu.
 
