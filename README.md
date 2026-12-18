@@ -21,6 +21,22 @@ Requisitos: Windows 10/11, cerca de 10 GB livres e, de preferência, placa NVIDI
 
 Para **atualizar**, baixe o zip de novo e extraia por cima da pasta antiga.
 
+## 🐧 Baixar e instalar (Linux)
+
+Use o mesmo [zip](https://github.com/szadil763/assistente-de-an-lise/archive/refs/heads/main.zip) (ou `git clone https://github.com/szadil763/assistente-de-an-lise`). No terminal, dentro da pasta extraída:
+
+```bash
+bash instalar.sh
+```
+
+O instalador cria o ambiente do app, instala as dependências, oferece instalar o Ollama e baixar o modelo de linguagem, e cria um atalho no menu de aplicativos. Para abrir o app:
+
+```bash
+bash iniciar.sh
+```
+
+Se aparecer erro ao criar o ambiente, no Debian/Ubuntu instale antes `sudo apt install python3 python3-venv python3-pip`. Requer Python 3.10 ou mais novo.
+
 ## Uso
 
 1. Preencha os dados da sessão (use um **código**, não o nome).
@@ -50,8 +66,8 @@ Ficam na pasta `modelos/` e são arquivos de texto. Para adaptar ao seu formato,
 ## Instalação manual e testes (para quem mexe no código)
 
 ```
-py -3 -m venv .venv
-.venv\Scripts\activate
+python3 -m venv .venv                  # no Windows: py -3 -m venv .venv
+. .venv/bin/activate                   # no Windows: .venv\Scripts\activate
 pip install -r requirements.txt        # e requirements-gpu.txt, se tiver placa NVIDIA
 streamlit run app.py
 ```
