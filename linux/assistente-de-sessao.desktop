@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Assistente de Sessão
+Comment=Transcrição e rascunhos de relatório, tudo no seu computador
+Exec=assistente-de-sessao
+Icon=assistente-de-sessao
+Terminal=true
+Categories=Office;Utility;

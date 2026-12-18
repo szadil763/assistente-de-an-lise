@@ -38,3 +38,10 @@ def test_botao_gerar_desabilitado_sem_texto():
     at = _app()
     botao = next(b for b in at.button if b.label == "Gerar rascunhos")
     assert botao.disabled
+
+
+def test_sem_ollama_mostra_orientacao_amigavel():
+    at = _app()
+    avisos = [e.value for e in at.error]
+    assert any("Ollama" in a and "não está aberto" in a for a in avisos)
+    assert any(b.label == "Verificar de novo" for b in at.button)

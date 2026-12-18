@@ -46,6 +46,39 @@ def listar_modelos(url: str = URL_PADRAO) -> list[str]:
     return sorted(m["name"] for m in r.json().get("models", []))
 
 
+MODELO_RECOMENDADO = "qwen2.5:7b"
+
+
+def baixar_modelo_stream(
+    modelo: str = MODELO_RECOMENDADO,
+    url: str = URL_PADRAO,
+    timeout: int = 7200,
+) -> Iterator[tuple[str, int, int]]:
+    """Baixa um modelo pelo Ollama. Gera (status, bytes_baixados, bytes_total)."""
+    url = validar_local(url)
+    try:
+        with requests.post(
+            f"{url}/api/pull",
+            json={"model": modelo, "name": modelo, "stream": True},
+            stream=True,
+            timeout=timeout,
+        ) as r:
+            r.raise_for_status()
+            for linha in r.iter_lines():
+                if not linha:
+                    continue
+                dados = json.loads(linha)
+                if "error" in dados:
+                    raise ErroModelo(dados["error"])
+                yield (
+                    dados.get("status", ""),
+                    int(dados.get("completed") or 0),
+                    int(dados.get("total") or 0),
+                )
+    except requests.RequestException as e:
+        raise ErroModelo(f"Falha ao baixar o modelo: {e}") from e
+
+
 def conversar_stream(
     modelo: str,
     sistema: str,

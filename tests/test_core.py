@@ -189,3 +189,34 @@ def test_transcrever_com_modelo_simulado(monkeypatch):
     assert chamadas["language"] == "pt" and chamadas["vad_filter"] is True
     assert chamadas["initial_prompt"] == "transferência"
     assert transcribe.trechos_para_texto(trechos) == "[00:00] olá\n[00:05] tchau"
+
+
+# ───────────── download do modelo pelo Ollama ─────────────
+def test_baixar_modelo_stream_mostra_progresso(monkeypatch):
+    class Resp:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def raise_for_status(self): pass
+        def iter_lines(self):
+            for d in [
+                {"status": "pulling manifest"},
+                {"status": "pulling abc", "total": 4000, "completed": 1000},
+                {"status": "pulling abc", "total": 4000, "completed": 4000},
+                {"status": "success"},
+            ]:
+                yield json.dumps(d).encode()
+
+    visto = {}
+    def falso_post(url, json=None, **kw):
+        visto.update(url=url, corpo=json)
+        return Resp()
+
+    monkeypatch.setattr(llm.requests, "post", falso_post)
+    passos = list(llm.baixar_modelo_stream("qwen2.5:7b", "http://127.0.0.1:11434"))
+    assert passos[1] == ("pulling abc", 1000, 4000) and passos[-1][0] == "success"
+    assert visto["url"].endswith("/api/pull") and visto["corpo"]["model"] == "qwen2.5:7b"
+
+
+def test_baixar_modelo_recusa_endereco_remoto():
+    with pytest.raises(llm.ErroPrivacidade):
+        list(llm.baixar_modelo_stream("x", "http://exemplo.com"))

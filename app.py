@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 import tempfile
 from datetime import date
 from pathlib import Path
@@ -55,15 +56,54 @@ with st.sidebar:
 
     st.divider()
     url_ollama = st.text_input("Endereço do Ollama", llm.URL_PADRAO)
+    modelos_disponiveis: list[str] = []
+    ollama_fora = False
     try:
         modelos_disponiveis = llm.listar_modelos(url_ollama)
-    except (llm.ErroModelo, llm.ErroPrivacidade) as e:
-        modelos_disponiveis = []
-        st.warning(str(e))
+    except llm.ErroPrivacidade as e:
+        st.error(str(e))
+    except llm.ErroModelo:
+        ollama_fora = True
+
+    if ollama_fora:
+        st.error("O Ollama (que escreve os rascunhos) não está aberto ou não está instalado.")
+        if sys.platform.startswith("linux"):
+            st.caption("Abra o Terminal, cole o comando abaixo e digite a senha quando pedir:")
+            st.code("curl -fsSL https://ollama.com/install.sh | sh", language="bash")
+            st.caption("Depois clique em **Verificar de novo**.")
+        else:
+            st.link_button("Baixar o Ollama", "https://ollama.com/download")
+            st.caption(
+                "Depois de instalar, abra o Ollama (ícone na barra do Windows) e clique em "
+                "**Verificar de novo**."
+            )
+        st.button("Verificar de novo")
+    elif not modelos_disponiveis:
+        st.info(
+            f"Falta baixar o modelo de linguagem ({llm.MODELO_RECOMENDADO}, cerca de 5 GB). "
+            "É só uma vez; precisa de internet."
+        )
+        if st.button("Baixar o modelo de linguagem", type="primary"):
+            barra = st.progress(0.0, text="Iniciando o download…")
+            try:
+                for status, feito, total in llm.baixar_modelo_stream(
+                    llm.MODELO_RECOMENDADO, url_ollama
+                ):
+                    if total:
+                        barra.progress(
+                            min(feito / total, 1.0),
+                            text=f"{status}… {feito / 1e9:.1f} de {total / 1e9:.1f} GB",
+                        )
+                    else:
+                        barra.progress(0.0, text=status or "Baixando…")
+                st.rerun()
+            except llm.ErroModelo as e:
+                st.error(str(e))
+
     if modelos_disponiveis:
         modelo_llm = st.selectbox("Modelo de linguagem", modelos_disponiveis)
     else:
-        modelo_llm = st.text_input("Modelo de linguagem", "qwen2.5:7b")
+        modelo_llm = st.text_input("Modelo de linguagem", llm.MODELO_RECOMENDADO)
     num_ctx = st.selectbox(
         "Memória de contexto",
         [8192, 16384, 32768],
