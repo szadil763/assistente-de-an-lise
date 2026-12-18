@@ -4,38 +4,40 @@
 
 Áudio da sessão → transcrição → anonimização → rascunho de **prontuário** e de **relato para supervisão** → arquivo Word.
 
-> **Tudo roda no seu computador.** Nenhum áudio, texto ou rascunho vai para a internet. Por isso o app é instalado em cada computador e não fica hospedado num site: hospedar online significaria enviar conversas de sessão para um servidor. A única conexão externa é o download único dos programas e modelos na instalação.
+> **Tudo roda no seu computador.** Nenhum áudio, texto ou rascunho vai para a internet. Por isso o app é instalado em cada computador e não fica hospedado num site: hospedar online significaria enviar conversas de sessão para um servidor. A única conexão externa são os downloads da instalação e dos modelos.
 
-## ⬇️ Baixar e instalar (Windows)
+## ⬇️ Baixar e instalar
 
-**[Clique aqui para baixar o app (.zip)](https://github.com/szadil763/assistente-de-an-lise/archive/refs/heads/main.zip)**
+| Seu computador | Baixe | Como instalar |
+|---|---|---|
+| **Windows 10 / 11** | **[AssistenteDeSessao-Setup.exe](https://github.com/szadil763/assistente-de-an-lise/releases/latest/download/AssistenteDeSessao-Setup.exe)** | Dê dois cliques e vá em **Avançar** |
+| **Linux (Ubuntu, Debian, Mint)** | **[AssistenteDeSessao-Linux.deb](https://github.com/szadil763/assistente-de-an-lise/releases/latest/download/AssistenteDeSessao-Linux.deb)** | Dê dois cliques e clique em **Instalar** |
 
-1. Abra o `.zip` baixado e **extraia a pasta** (por exemplo, em `Documentos`). Não rode de dentro do zip.
-2. Dê dois cliques em **`instalar.bat`** e siga as perguntas. Ele:
-   - instala o Python e o Ollama, se faltarem (usa o `winget` do Windows);
-   - instala o app e baixa o modelo de linguagem, se você aceitar;
-   - cria o atalho **Assistente de Sessão** na área de trabalho.
-3. Para usar, abra o atalho. O app abre no navegador, em `http://localhost:8501`.
+Todas as versões ficam na [página de downloads](https://github.com/szadil763/assistente-de-an-lise/releases).
 
-Requisitos: Windows 10/11, cerca de 10 GB livres e, de preferência, placa NVIDIA (sem ela funciona, só que a transcrição é mais lenta).
+### Windows
 
-Para **atualizar**, baixe o zip de novo e extraia por cima da pasta antiga.
+1. Baixe e abra o `AssistenteDeSessao-Setup.exe`.
+2. **Aviso do Windows:** como o programa é novo e não tem assinatura paga, o Windows pode mostrar *"O Windows protegeu seu computador"*. Clique em **Mais informações** e depois em **Executar assim mesmo**.
+3. Siga o instalador. Deixe marcado *Instalar o Ollama* (é ele que escreve os rascunhos) e, se aparecer, *Usar a placa de vídeo NVIDIA*.
+4. Ao terminar, abra **Assistente de Sessão** pelo atalho. Não pede senha de administrador.
 
-## 🐧 Baixar e instalar (Linux)
+### Linux
 
-Use o mesmo [zip](https://github.com/szadil763/assistente-de-an-lise/archive/refs/heads/main.zip) (ou `git clone https://github.com/szadil763/assistente-de-an-lise`). No terminal, dentro da pasta extraída:
+1. Baixe o `.deb` e dê dois cliques (abre a loja de aplicativos), ou, no terminal:
+   ```bash
+   sudo apt install ./AssistenteDeSessao-Linux.deb
+   ```
+2. A instalação baixa as bibliotecas do app e leva alguns minutos. Depois procure **Assistente de Sessão** no menu de aplicativos.
+3. O Ollama é instalado à parte: no primeiro uso o app mostra o comando exato para copiar e colar no Terminal.
 
-```bash
-bash instalar.sh
-```
+### No primeiro uso (nos dois sistemas)
 
-O instalador cria o ambiente do app, instala as dependências, oferece instalar o Ollama e baixar o modelo de linguagem, e cria um atalho no menu de aplicativos. Para abrir o app:
+- O app mostra um botão **Baixar o modelo de linguagem** (cerca de 5 GB, uma vez só), com barra de progresso.
+- Na primeira transcrição ele baixa o modelo de voz (uma vez só).
+- Depois disso funciona sem internet.
 
-```bash
-bash iniciar.sh
-```
-
-Se aparecer erro ao criar o ambiente, no Debian/Ubuntu instale antes `sudo apt install python3 python3-venv python3-pip`. Requer Python 3.10 ou mais novo.
+Para **atualizar**, baixe e instale a versão nova por cima. Para **desinstalar**: Configurações do Windows > Aplicativos, ou `sudo apt remove assistente-de-sessao` no Linux.
 
 ## Uso
 
@@ -53,7 +55,7 @@ Para uma transcrição boa, o microfone importa mais que o computador: um microf
 
 ## Os modelos de relatório
 
-Ficam na pasta `modelos/` e são arquivos de texto. Para adaptar ao seu formato, edite `prontuario.md` e `supervisao.md` (o texto entre colchetes é instrução para o modelo). `_instrucoes_gerais.md` guarda as regras fixas: não inventar, não diagnosticar, marcar o que não consta, citar com tempo.
+Ficam na pasta `modelos/` dentro da pasta do app e são arquivos de texto (no Windows: `%LOCALAPPDATA%\Programs\AssistenteDeSessao\app\modelos`). Para adaptar ao seu formato, edite `prontuario.md` e `supervisao.md` (o texto entre colchetes é instrução para o modelo). `_instrucoes_gerais.md` guarda as regras fixas: não inventar, não diagnosticar, marcar o que não consta, citar com tempo.
 
 ## Limites desta versão
 
@@ -63,16 +65,27 @@ Ficam na pasta `modelos/` e são arquivos de texto. Para adaptar ao seu formato,
 - O rascunho é apoio de redação. Quem revisa, assina e responde pelo documento é o analista.
 - Este repositório é público: **nunca** envie áudios, transcrições ou relatórios de pacientes para ele. O `.gitignore` bloqueia os formatos mais comuns, mas o cuidado é seu.
 
-## Instalação manual e testes (para quem mexe no código)
+## Para quem mexe no código
 
+Os instaladores são montados pelo GitHub Actions (`.github/workflows/windows.yml`): a cada versão ele compila o `.exe` e o `.deb`, **instala, abre o app e desinstala** num Windows e num Ubuntu de verdade, e só então publica. Para lançar uma versão: `git tag v0.2.0 && git push origin v0.2.0`.
+
+Instalação manual (outras distribuições Linux, macOS, desenvolvimento):
+
+```bash
+bash instalar.sh                        # Linux; no Windows, use instalar.bat
+bash iniciar.sh
 ```
-python3 -m venv .venv                  # no Windows: py -3 -m venv .venv
-. .venv/bin/activate                   # no Windows: .venv\Scripts\activate
-pip install -r requirements.txt        # e requirements-gpu.txt, se tiver placa NVIDIA
+
+ou
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt         # e requirements-gpu.txt, se tiver placa NVIDIA
 streamlit run app.py
 ```
 
-```
-pip install pytest
-python -m pytest
+Testes:
+
+```bash
+pip install pytest && python -m pytest
 ```
