@@ -13,7 +13,12 @@ PASTA_MODELOS = Path(__file__).resolve().parent.parent / "modelos"
 DOCUMENTOS = {
     "prontuario": "Prontuário",
     "supervisao": "Relato para supervisão",
+    "evolucao": "Evolução do acompanhamento",
 }
+
+# Documentos que só fazem sentido com histórico salvo e que não vêm marcados por padrão.
+SO_COM_HISTORICO = {"evolucao"}
+PADRAO = ["prontuario", "supervisao"]
 
 # Acima disso, a transcrição é resumida em partes antes do rascunho final.
 LIMITE_PALAVRAS = 5500
@@ -52,7 +57,7 @@ def preencher_cabecalho(modelo: str, meta: Meta) -> str:
 
 
 def montar_prompt(
-    tipo: str, transcricao: str, notas: str, meta: Meta, referencias: str = ""
+    tipo: str, transcricao: str, notas: str, meta: Meta, referencias: str = "", historico: str = ""
 ) -> tuple[str, str]:
     modelo = preencher_cabecalho(ler_modelo(tipo), meta)
     sistema = instrucoes_gerais(meta.termo)
@@ -63,13 +68,23 @@ def montar_prompt(
             "copiando a CITAÇÃO exatamente como está; não acrescente nenhuma outra obra, autor ou página):\n"
             f"{referencias.strip() or '[nenhuma selecionada]'}\n\n"
         )
+    bloco_hist = ""
+    if historico.strip():
+        bloco_hist = (
+            "HISTÓRICO DE SESSÕES ANTERIORES (resumos aprovados pelo analista; use só para dar continuidade e "
+            "notar mudanças. NÃO trate como dito nesta sessão, NÃO tire citações daqui e NÃO complete lacunas "
+            "da sessão atual com isto):\n"
+            f"{historico.strip()}\n\n"
+        )
+    elif tipo in SO_COM_HISTORICO:
+        bloco_hist = "HISTÓRICO DE SESSÕES ANTERIORES: [nenhum salvo]\n\n"
     usuario = (
         "ESTRUTURA A SEGUIR (preencha cada seção; o texto entre colchetes é instrução, "
         "não deve aparecer na resposta):\n\n"
         f"{modelo}\n\n"
         "NOTAS DO ANALISTA (prioridade):\n"
         f"{notas.strip() or '[sem notas]'}\n\n"
-        f"{bloco_ref}"
+        f"{bloco_hist}{bloco_ref}"
         "TRANSCRIÇÃO (com tempos entre colchetes; sem identificação de quem fala):\n"
         f"{transcricao.strip()}\n"
     )
@@ -137,6 +152,7 @@ def gerar_stream(
     num_ctx: int = 16384,
     avisar: Callable[[str], None] | None = None,
     referencias: str = "",
+    historico: str = "",
 ) -> Iterator[str]:
     """Gera o rascunho aos poucos. Sessões muito longas passam por resumo em partes."""
     material = transcricao
@@ -146,7 +162,7 @@ def gerar_stream(
             "com falas literais e tempos preservados.)\n\n"
             + resumir_partes(transcricao, modelo, url, num_ctx, meta.termo, avisar)
         )
-    sistema, usuario = montar_prompt(tipo, material, notas, meta, referencias)
+    sistema, usuario = montar_prompt(tipo, material, notas, meta, referencias, historico)
     if avisar:
         avisar(f"Escrevendo {DOCUMENTOS.get(tipo, tipo).lower()}…")
     yield from llm.conversar_stream(modelo, sistema, usuario, url=url, num_ctx=num_ctx)

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from core import acesso, anonymize, biblioteca, draft, llm, sugestoes
+from core import pacientes, acesso, anonymize, biblioteca, draft, llm, sugestoes
 from core.docs import markdown_para_docx
 from core.transcribe import formatar_tempo, tem_gpu, transcrever, trechos_para_texto
 
@@ -226,6 +226,18 @@ sessao_num = c2.text_input("Sessão nº")
 data_sessao = c3.date_input("Data", value=date.today(), format="DD/MM/YYYY")
 duracao = c4.text_input("Duração", key="duracao", placeholder="preenche após transcrever")
 
+data_iso = data_sessao.strftime("%Y-%m-%d")
+sessoes_anteriores = pacientes.anteriores(codigo, data_iso) if codigo.strip() else []
+usar_historico = False
+if sessoes_anteriores:
+    with st.expander(f"🧠 Memória deste {termo}: {len(sessoes_anteriores)} sessão(ões) anterior(es)"):
+        st.text(pacientes.formatar_historico(sessoes_anteriores))
+    usar_historico = st.checkbox(
+        "Usar esse histórico nos rascunhos (continuidade entre sessões)",
+        value=True,
+        help="Os resumos salvos entram no pedido ao modelo local, só como contexto.",
+    )
+
 # ───────────────────────────── 2. Áudio ─────────────────────────────
 st.header("2. Áudio e transcrição")
 arquivo = st.file_uploader("Arquivo de áudio da sessão", type=TIPOS_AUDIO)
@@ -433,13 +445,16 @@ st.header("6. Rascunhos")
 escolhidos = st.multiselect(
     "Documentos a gerar",
     options=list(draft.DOCUMENTOS),
-    default=list(draft.DOCUMENTOS),
+    default=draft.PADRAO,
     format_func=draft.DOCUMENTOS.get,
 )
 if fonte and not st.session_state.get("transcricao_anon"):
     st.caption("⚠️ Usando a transcrição SEM anonimização (o modelo roda localmente, mas o rascunho pode conter nomes).")
 if aceitas:
     st.caption(f"{len(aceitas)} referência(s) aceita(s) vão para o relato de supervisão.")
+
+if "evolucao" in escolhidos and not usar_historico:
+    st.caption("A evolução do acompanhamento precisa de sessões anteriores salvas (veja a seção 7) e do histórico ligado.")
 
 if st.button("Gerar rascunhos", type="primary", disabled=not (fonte.strip() and escolhidos)):
     meta = draft.Meta(
@@ -460,6 +475,7 @@ if st.button("Gerar rascunhos", type="primary", disabled=not (fonte.strip() and 
                             url=url_ollama, num_ctx=num_ctx,
                             avisar=lambda m: status.update(label=m),
                             referencias=sugestoes.formatar_referencias(aceitas),
+                            historico=pacientes.formatar_historico(sessoes_anteriores) if usar_historico else "",
                         )
                     )
                 caixa.empty()
@@ -483,3 +499,50 @@ for tipo, rotulo in draft.DOCUMENTOS.items():
             mime=DOCX_MIME,
             key=f"baixar_{tipo}",
         )
+
+
+# ───────────────────────────── 7. Memória do paciente ─────────────────────────────
+st.header(f"7. Memória do {termo}")
+st.caption(
+    "Guarda só um **resumo curto** desta sessão, a partir do texto anonimizado e revisado por você. "
+    "Não guarda áudio nem transcrição. Fica neste computador e você pode apagar quando quiser."
+)
+anon_ok = bool(st.session_state.get("transcricao_anon"))
+if not codigo.strip():
+    st.info(f"Preencha o código do {termo} na seção 1 para usar a memória.")
+else:
+    if not anon_ok:
+        st.warning("Aplique a anonimização (seção 3) antes de salvar na memória.", icon="⚠️")
+    if st.button("Propor resumo da sessão", disabled=not (anon_ok and modelo_llm)):
+        try:
+            with st.spinner("Escrevendo o resumo…"):
+                st.session_state["resumo_memoria"] = pacientes.gerar_resumo(
+                    st.session_state["transcricao_anon"], notas, modelo_llm,
+                    url=url_ollama, num_ctx=num_ctx, termo=termo,
+                )
+        except (llm.ErroModelo, llm.ErroPrivacidade) as e:
+            st.error(str(e))
+    if "resumo_memoria" in st.session_state:
+        st.text_area("Resumo para a memória (revise e edite)", key="resumo_memoria", height=180)
+        if st.button("Salvar na memória", type="primary", disabled=not anon_ok):
+            try:
+                pacientes.salvar_sessao(codigo, sessao_num, data_iso, st.session_state["resumo_memoria"])
+                st.success("Resumo salvo na memória.")
+            except pacientes.ErroPaciente as e:
+                st.error(str(e))
+
+    todas = pacientes.carregar(codigo)
+    if todas:
+        st.subheader("Sessões guardadas")
+        for sv in reversed(todas):
+            col_a, col_b = st.columns([6, 1])
+            col_a.markdown(f"**Sessão {sv.sessao or 's/n'} · {sv.data[8:]}/{sv.data[5:7]}/{sv.data[:4]}**  \n{sv.resumo}")
+            if col_b.button("Apagar", key=f"ap_{sv.id}"):
+                pacientes.apagar_sessao(codigo, sv.id)
+                st.rerun()
+        with st.expander("Apagar todo o histórico deste " + termo):
+            if st.checkbox("Confirmo que quero apagar tudo", key="conf_apagar_pac") and st.button(
+                "Apagar histórico completo"
+            ):
+                pacientes.apagar_paciente(codigo)
+                st.rerun()
