@@ -1,8 +1,11 @@
 name: Instaladores
 
+# Para lançar uma versão: mude o número no arquivo VERSION e envie para a main
+# (ou crie uma tag vX.Y.Z). O GitHub compila, testa e publica nas Releases.
 on:
   push:
-    branches: [instalador-windows]
+    branches: [main]
+    paths: [VERSION]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -19,7 +22,9 @@ jobs:
       - name: Versão
         shell: pwsh
         run: |
-          if ($env:GITHUB_REF -like "refs/tags/v*") { $v = $env:GITHUB_REF_NAME.TrimStart("v") } else { $v = "0.0.0-dev" }
+          if ($env:GITHUB_REF -like "refs/tags/v*") { $v = $env:GITHUB_REF_NAME.TrimStart("v") }
+          elseif ($env:GITHUB_REF -eq "refs/heads/main") { $v = (Get-Content VERSION -Raw).Trim() }
+          else { $v = "0.0.0-dev" }
           "APP_VERSION=$v" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
 
       - name: Montar Python + app
@@ -55,7 +60,9 @@ jobs:
       - name: Pacote .deb
         run: |
           pip install pillow
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V="${GITHUB_REF_NAME#v}"; else V="0.0.0~dev"; fi
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V="${GITHUB_REF_NAME#v}"
+          elif [[ "$GITHUB_REF" == refs/heads/main ]]; then V="$(tr -d '[:space:]' < VERSION)"
+          else V="0.0.0~dev"; fi
           bash linux/construir-deb.sh "$V"
           mv build/saida/*.deb build/saida/AssistenteDeSessao-Linux.deb
           ls -la build/saida
@@ -84,10 +91,15 @@ jobs:
           path: build/saida/*.deb
 
   publicar:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
     needs: [windows, linux]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - name: Nome da versão
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+          else echo "TAG=v$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_ENV"; fi
       - uses: actions/download-artifact@v4
         with:
           path: arquivos
@@ -96,5 +108,7 @@ jobs:
       - name: Publicar na página de downloads
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.TAG }}
+          target_commitish: ${{ github.sha }}
           files: arquivos/*
           generate_release_notes: true
