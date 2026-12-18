@@ -8,5 +8,5 @@ if not exist .venv (
 )
 call .venv\Scripts\activate.bat
 echo Abrindo o Assistente de Sessao... (feche esta janela para encerrar)
-streamlit run app.py
+python -m core.iniciar %*
 pause

@@ -6,3 +6,8 @@ Exec=assistente-de-sessao
 Icon=assistente-de-sessao
 Terminal=true
 Categories=Office;Utility;
+Actions=Rede;
+
+[Desktop Action Rede]
+Name=Abrir com acesso pelo celular (Wi-Fi)
+Exec=assistente-de-sessao --rede

@@ -25,4 +25,4 @@ if command -v ollama >/dev/null 2>&1 && ! curl -fs -m 2 http://127.0.0.1:11434/a
 fi
 
 echo "Abrindo o Assistente de Sessão em http://localhost:8501 ..."
-exec streamlit run app.py
+exec python -m core.iniciar "$@"

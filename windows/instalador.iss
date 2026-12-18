@@ -40,6 +40,7 @@ Source: "..\build\bundle\*"; DestDir: "{app}"; Flags: recursesubdirs createallsu
 
 [Icons]
 Name: "{autoprograms}\{#NomeApp}"; Filename: "{app}\iniciar.bat"; IconFilename: "{app}\icone.ico"; Flags: runminimized
+Name: "{autoprograms}\{#NomeApp} (acesso pelo celular no Wi-Fi)"; Filename: "{app}\iniciar-celular.bat"; IconFilename: "{app}\icone.ico"
 Name: "{autodesktop}\{#NomeApp}"; Filename: "{app}\iniciar.bat"; IconFilename: "{app}\icone.ico"; Tasks: desktopicon; Flags: runminimized
 
 [Run]

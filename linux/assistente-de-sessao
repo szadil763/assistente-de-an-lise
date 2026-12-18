@@ -19,4 +19,4 @@ export STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
 export PYTHONDONTWRITEBYTECODE=1
 echo "Abrindo o Assistente de Sessão no navegador (http://localhost:8501)..."
 echo "Deixe esta janela aberta enquanto usa o app. Feche-a para encerrar."
-exec "$PY" -m streamlit run app.py
+exec "$PY" -m core.iniciar "$@"

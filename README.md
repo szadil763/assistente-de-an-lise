@@ -73,6 +73,25 @@ Passe o arquivo para o computador **por cabo** (ou com o Syncthing, que sincroni
 
 Para uma transcrição boa, o microfone importa mais que o computador: um microfone de lapela ou de mesa, perto dos dois, melhora muito o resultado.
 
+## 📱 Usar pelo celular ou outro aparelho
+
+O app continua rodando **no computador do analista** (áudios e textos nunca saem de lá). O celular só abre uma "janela" para ele. Dois jeitos:
+
+### Recomendado: Tailscale (funciona em qualquer lugar, com HTTPS)
+1. Instale o [Tailscale](https://tailscale.com/download) no computador **e** no celular e entre com a **mesma conta** nos dois.
+2. No painel do Tailscale (login.tailscale.com), em *DNS*, ative **MagicDNS** e **HTTPS Certificates**.
+3. Abra o Assistente de Sessão no computador. Na barra lateral, abra **📱 Acesso pelo celular** e clique em **Ativar o acesso pelo celular**.
+4. O app mostra o **link** (algo como `https://nome-do-pc.xxxx.ts.net`) e um **QR code**. Abra no celular. Só os aparelhos da sua conta Tailscale conseguem entrar.
+
+O computador precisa estar ligado e com o app aberto.
+
+### Alternativa: Wi-Fi de casa ou do consultório
+Abra pelo atalho **"Assistente de Sessão (acesso pelo celular no Wi-Fi)"** (Windows) ou pelo menu *Abrir com acesso pelo celular* / `assistente-de-sessao --rede` (Linux). Na primeira vez será pedida uma **senha** (mínimo 8 caracteres). O terminal mostra o link e o QR code. A conexão **não é criptografada**: use só em rede de confiança.
+
+### Cuidados
+- Gravar pelo microfone do celular exige HTTPS (use o Tailscale). Com a tela bloqueada o navegador pode parar a gravação; para sessões inteiras, prefira o gravador do celular e envie o arquivo.
+- Não existe um link público fixo: o endereço pertence ao computador do analista. Um link público exigiria um servidor na internet, o que muda o modelo de privacidade.
+
 ## Os modelos de relatório
 
 Ficam na pasta `modelos/` dentro da pasta do app e são arquivos de texto (no Windows: `%LOCALAPPDATA%\Programs\AssistenteDeSessao\app\modelos`). Para adaptar ao seu formato, edite `prontuario.md` e `supervisao.md` (o texto entre colchetes é instrução para o modelo). `_instrucoes_gerais.md` guarda as regras fixas: não inventar, não diagnosticar, marcar o que não consta, citar com tempo.

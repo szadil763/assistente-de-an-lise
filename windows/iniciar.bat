@@ -7,7 +7,7 @@ set STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
 echo Abrindo o Assistente de Sessao no navegador...
 echo (Deixe esta janela aberta enquanto usa o app. Feche-a para encerrar.)
 echo.
-"%~dp0python\python.exe" -m streamlit run app.py
+"%~dp0python\python.exe" -m core.iniciar %*
 if errorlevel 1 (
   echo.
   echo O app fechou com erro. Tire uma foto desta tela e envie para quem deu o programa.

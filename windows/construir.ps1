@@ -41,6 +41,7 @@ Copy-Item "$raiz\.streamlit" "$bundle\app\.streamlit" -Recurse
 Get-ChildItem "$bundle\app" -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
 
 Copy-Item "$raiz\windows\iniciar.bat" "$bundle\iniciar.bat"
+Copy-Item "$raiz\windows\iniciar-celular.bat" "$bundle\iniciar-celular.bat"
 Copy-Item "$raiz\windows\instalar-ollama.ps1" "$bundle\instalar-ollama.ps1"
 
 Write-Host "==> Gerando o ícone"

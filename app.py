@@ -10,16 +10,50 @@ import os
 import re
 import sys
 import tempfile
+import time
 from datetime import date
 from pathlib import Path
 
 import streamlit as st
 
-from core import anonymize, biblioteca, draft, llm, sugestoes
+from core import acesso, anonymize, biblioteca, draft, llm, sugestoes
 from core.docs import markdown_para_docx
 from core.transcribe import formatar_tempo, tem_gpu, transcrever, trechos_para_texto
 
 st.set_page_config(page_title="Assistente de Sessão", page_icon="🗂️", layout="wide")
+
+@st.cache_resource
+def _limite_tentativas() -> acesso.LimiteTentativas:
+    return acesso.LimiteTentativas()
+
+
+def _exigir_senha() -> None:
+    """No modo rede, nada aparece antes da senha."""
+    if not acesso.exige_senha() or st.session_state.get("autenticado"):
+        return
+    st.title("🔒 Assistente de Sessão")
+    if not acesso.senha_definida():
+        st.error("Nenhuma senha foi criada. Feche o programa e abra de novo pelo atalho de acesso pelo celular.")
+        st.stop()
+    limite = _limite_tentativas()
+    espera = limite.bloqueado(time.time())
+    if espera:
+        st.warning(f"Muitas tentativas erradas. Aguarde {int(espera) + 1} segundos.")
+        st.stop()
+    with st.form("entrar"):
+        senha = st.text_input("Senha", type="password")
+        entrou = st.form_submit_button("Entrar", type="primary")
+    if entrou:
+        if acesso.verificar_senha(senha):
+            limite.acertou()
+            st.session_state["autenticado"] = True
+            st.rerun()
+        limite.errou(time.time())
+        st.error("Senha incorreta.")
+    st.stop()
+
+
+_exigir_senha()
 
 TIPOS_AUDIO = ["mp3", "m4a", "wav", "ogg", "opus", "aac", "flac", "wma", "mp4", "webm", "amr"]
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -50,6 +84,53 @@ def _baixar_modelo(modelo: str, url: str) -> None:
         st.rerun()
     except llm.ErroModelo as e:
         st.error(str(e))
+
+
+@st.cache_data(ttl=5)
+def _estado_tailscale(porta: int) -> acesso.EstadoTailscale:
+    return acesso.estado_tailscale(porta)
+
+
+def _painel_acesso() -> None:
+    porta = acesso.porta_atual()
+    if acesso.modo_rede():
+        ip = acesso.ip_rede_local()
+        st.markdown("**Pelo Wi-Fi (modo rede ligado)**")
+        if ip:
+            url_rede = f"http://{ip}:{porta}"
+            st.code(url_rede, language=None)
+            st.image(acesso.qr_svg(url_rede), width=170)
+        st.warning("Conexão sem criptografia: use só no Wi-Fi de casa ou do consultório.", icon="⚠️")
+        st.divider()
+
+    st.markdown("**De qualquer lugar (Tailscale, recomendado)**")
+    est = _estado_tailscale(porta)
+    if est.situacao == "sem_cli":
+        st.caption(
+            "Instale o Tailscale **neste computador e no celular** e entre com a mesma conta. "
+            "É uma rede privada e criptografada só dos seus aparelhos."
+        )
+        st.link_button("Baixar o Tailscale", "https://tailscale.com/download")
+    elif est.situacao == "desconectado":
+        st.caption("O Tailscale está instalado, mas desconectado. Abra-o e entre na sua conta.")
+    elif est.situacao == "pronto":
+        st.caption("O Tailscale está conectado. Falta ligar o acesso ao app.")
+        if st.button("Ativar o acesso pelo celular", type="primary"):
+            ok, msg = acesso.ativar_tailscale_serve(porta)
+            if ok:
+                _estado_tailscale.clear()
+                st.rerun()
+            st.error(msg or "Não consegui ativar.")
+            st.caption("Se a mensagem pedir para habilitar o HTTPS, ative em login.tailscale.com > DNS > HTTPS Certificates.")
+    elif est.situacao == "ativo":
+        st.code(est.url, language=None)
+        st.image(acesso.qr_svg(est.url), width=170)
+        st.caption("Abra no celular com o Tailscale ligado. Só os seus aparelhos conseguem entrar.")
+    else:
+        st.error(est.detalhe or "Não consegui consultar o Tailscale.")
+    if st.button("Atualizar", key="atualizar_acesso"):
+        _estado_tailscale.clear()
+        st.rerun()
 
 
 # ───────────────────────────── Barra lateral ─────────────────────────────
@@ -123,6 +204,10 @@ with st.sidebar:
     )
     termo = st.selectbox("Como chamar quem é atendido", ["paciente", "analisando"])
     incluir_aviso = st.checkbox("Incluir aviso de rascunho no Word", value=True)
+
+    st.divider()
+    with st.expander("📱 Acesso pelo celular"):
+        _painel_acesso()
 
 # ───────────────────────────── Cabeçalho ─────────────────────────────
 st.title("🗂️ Assistente de Sessão")
