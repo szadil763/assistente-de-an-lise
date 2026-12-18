@@ -20,7 +20,50 @@ from core import pacientes, acesso, anonymize, biblioteca, draft, llm, sugestoes
 from core.docs import markdown_para_docx
 from core.transcribe import formatar_tempo, tem_gpu, transcrever, trechos_para_texto
 
-st.set_page_config(page_title="Assistente de Sessão", page_icon="🗂️", layout="wide")
+st.set_page_config(
+    page_title="Assistente de Sessão",
+    page_icon="🗂️",
+    layout="centered",
+    initial_sidebar_state="collapsed",
+)
+
+st.markdown(
+    """
+<style>
+html, body, [class*="css"], .stMarkdown, label, .stTextInput input, .stTextArea textarea { font-size: 17px !important; }
+.block-container { max-width: 900px; padding-top: 1.6rem; }
+h1 { color: #2F6F6B; font-weight: 700; }
+h2 { color: #2F6F6B; margin-top: 2.2rem; padding-top: .4rem; border-top: 2px solid #E2EAE7; }
+.stButton > button, .stDownloadButton > button, .stLinkButton > a {
+  border-radius: 12px; padding: .65rem 1.3rem; font-weight: 600; min-height: 3rem;
+}
+[data-testid="stSidebar"] { background: #EEF3F1; }
+[data-testid="stExpander"] { border-radius: 12px; }
+#MainMenu, footer { visibility: hidden; }
+.passos { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0 1rem 0; }
+.passo { padding: .35rem .8rem; border-radius: 999px; background: #E9EEEC; color: #4a5a57; font-size: .9rem; }
+.passo.ok { background: #2F6F6B; color: #fff; }
+.passo.opcional { border: 1px dashed #9db3ae; background: transparent; }
+</style>
+""",
+    unsafe_allow_html=True,
+)
+
+PASSOS = ["Quem e quando", "Gravação", "Privacidade", "Anotações", "Documentos"]
+
+
+def _passo(titulo: str, dica: str) -> None:
+    st.header(titulo)
+    st.caption(dica)
+
+
+def _faixa_de_passos(feitos: list[bool]) -> str:
+    chips = []
+    for i, (nome, ok) in enumerate(zip(PASSOS, feitos), 1):
+        extra = " opcional" if nome == "Anotações" else ""
+        marca = "✓" if ok else str(i)
+        chips.append(f'<span class="passo{" ok" if ok else ""}{extra}">{marca} · {nome}</span>')
+    return '<div class="passos">' + "".join(chips) + "</div>"
 
 @st.cache_resource
 def _limite_tentativas() -> acesso.LimiteTentativas:
@@ -135,7 +178,8 @@ def _painel_acesso() -> None:
 
 # ───────────────────────────── Barra lateral ─────────────────────────────
 with st.sidebar:
-    st.header("Configurações")
+    st.header("Ajustes")
+    st.caption("Normalmente você não precisa mexer aqui.")
     gpu = _gpu_disponivel()
     st.caption("Placa NVIDIA detectada ✅" if gpu else "Sem placa NVIDIA detectada: usando processador (mais lento).")
 
@@ -165,27 +209,6 @@ with st.sidebar:
 
     modelos_chat = [m for m in modelos_disponiveis if not llm.eh_modelo_de_busca(m)]
 
-    if ollama_fora:
-        st.error("O Ollama (que escreve os rascunhos) não está aberto ou não está instalado.")
-        if sys.platform.startswith("linux"):
-            st.caption("Abra o Terminal, cole o comando abaixo e digite a senha quando pedir:")
-            st.code("curl -fsSL https://ollama.com/install.sh | sh", language="bash")
-            st.caption("Depois clique em **Verificar de novo**.")
-        else:
-            st.link_button("Baixar o Ollama", "https://ollama.com/download")
-            st.caption(
-                "Depois de instalar, abra o Ollama (ícone na barra do Windows) e clique em "
-                "**Verificar de novo**."
-            )
-        st.button("Verificar de novo")
-    elif not modelos_chat:
-        st.info(
-            f"Falta baixar o modelo de linguagem ({llm.MODELO_RECOMENDADO}, cerca de 5 GB). "
-            "É só uma vez; precisa de internet."
-        )
-        if st.button("Baixar o modelo de linguagem", type="primary"):
-            _baixar_modelo(llm.MODELO_RECOMENDADO, url_ollama)
-
     if modelos_chat:
         padrao = next((i for i, m in enumerate(modelos_chat) if llm.tem_modelo(llm.MODELO_RECOMENDADO, [m])), 0)
         modelo_llm = st.selectbox("Modelo de linguagem", modelos_chat, index=padrao)
@@ -211,15 +234,47 @@ with st.sidebar:
 
 # ───────────────────────────── Cabeçalho ─────────────────────────────
 st.title("🗂️ Assistente de Sessão")
+st.caption("Do áudio da consulta ao rascunho dos seus documentos, em poucos passos. Tudo neste computador.")
+_faixa = st.empty()
 st.info(
-    "**Tudo roda neste computador.** O áudio, a transcrição e os rascunhos não são enviados para a internet. "
-    "Os rascunhos são apoio de redação: **você revisa e assina**. "
-    "Depois de conferir, apague o áudio original do celular e do computador.",
+    "**Privado:** o áudio, o texto e os rascunhos **não saem deste computador**. "
+    "Os rascunhos são um apoio: **você revisa e assina**. Depois de conferir, apague o áudio original.",
     icon="🔒",
 )
 
+
+def _preparo() -> bool:
+    """Mostra o que falta instalar, em linguagem simples. Devolve True se está tudo pronto."""
+    if ollama_fora:
+        with st.container(border=True):
+            st.subheader("Falta um programa: o Ollama")
+            st.write("Ele é quem escreve os rascunhos, dentro do seu computador. Instale uma única vez.")
+            if sys.platform.startswith("linux"):
+                st.write("1. Abra o **Terminal** e cole o comando abaixo (digite a senha do computador quando pedir):")
+                st.code("curl -fsSL https://ollama.com/install.sh | sh", language="bash")
+                st.write("2. Volte aqui e clique em **Verificar de novo**.")
+            else:
+                st.write("1. Clique no botão abaixo, baixe e instale (é só ir clicando em *Avançar*).")
+                st.link_button("Baixar o Ollama", "https://ollama.com/download")
+                st.write("2. Abra o Ollama (aparece um ícone perto do relógio) e clique em **Verificar de novo**.")
+            st.button("Verificar de novo", type="primary")
+        return False
+    if not modelos_chat:
+        with st.container(border=True):
+            st.subheader("Falta baixar o modelo de escrita")
+            st.write(
+                f"São cerca de 5 GB, só uma vez, e precisa de internet. Pode demorar; deixe esta janela aberta."
+            )
+            if st.button("Baixar o modelo de escrita", type="primary"):
+                _baixar_modelo(llm.MODELO_RECOMENDADO, url_ollama)
+        return False
+    return True
+
+
+_pronto = _preparo()
+
 # ───────────────────────────── 1. Dados da sessão ─────────────────────────────
-st.header("1. Dados da sessão")
+_passo("1. Quem e quando", "Use um código no lugar do nome (ex.: P-014). Assim o nome nunca fica gravado.")
 c1, c2, c3, c4 = st.columns(4)
 codigo = c1.text_input("Código do " + termo, placeholder="Ex.: P-014 (não use o nome)")
 sessao_num = c2.text_input("Sessão nº")
@@ -239,7 +294,7 @@ if sessoes_anteriores:
     )
 
 # ───────────────────────────── 2. Áudio ─────────────────────────────
-st.header("2. Áudio e transcrição")
+_passo("2. Gravação da sessão", "Escolha o arquivo de áudio. A transcrição leva alguns minutos; você pode corrigir o texto depois.")
 arquivo = st.file_uploader("Arquivo de áudio da sessão", type=TIPOS_AUDIO)
 if st.button("Transcrever", type="primary", disabled=arquivo is None):
     sufixo = Path(arquivo.name).suffix or ".audio"
@@ -277,7 +332,7 @@ st.text_area(
 )
 
 # ───────────────────────────── 3. Anonimização ─────────────────────────────
-st.header("3. Anonimização")
+_passo("3. Proteger as identidades", "Escreva os nomes que aparecem na conversa. O app troca por etiquetas como [PACIENTE]. Leia o resultado antes de seguir.")
 a1, a2 = st.columns(2)
 nomes_paciente = a1.text_area(
     f"Nome e apelidos do {termo} (um por linha)",
@@ -314,7 +369,7 @@ if st.session_state.get("relatorio_anon") is not None:
     st.text_area("Transcrição anonimizada (editável)", key="transcricao_anon", height=260)
 
 # ───────────────────────────── 4. Notas ─────────────────────────────
-st.header("4. Suas notas sobre a sessão")
+_passo("4. Suas anotações (opcional)", "O que você percebeu na sessão. As suas anotações valem mais do que a transcrição.")
 notas = st.text_area(
     "Impressões, associações, o que chamou sua atenção (têm prioridade sobre a transcrição)",
     height=140,
@@ -323,11 +378,8 @@ notas = st.text_area(
 fonte = st.session_state.get("transcricao_anon") or st.session_state.get("transcricao", "")
 
 # ───────────────────────────── 5. Sugestões das obras ─────────────────────────────
-st.header("5. Sugestões a partir das suas obras")
-st.caption(
-    "Opcional. O app procura, nas obras que você cadastrou, trechos que dialogam com a sessão. "
-    "As citações vêm **copiadas do livro** (nunca escritas pela IA) e você decide quais entram no relato."
-)
+_passo("5. Ideias das suas obras (opcional)", "O app procura, nos livros que você cadastrou, trechos que conversam com a sessão.")
+st.caption("As citações vêm **copiadas do livro** (nunca escritas pela IA) e você decide quais entram no documento.")
 
 
 def _painel_biblioteca() -> None:
@@ -441,7 +493,7 @@ if lista_sug is not None:
 aceitas = [s_ for i_, s_ in enumerate(lista_sug or []) if st.session_state.get(f"sug_ok_{i_}")]
 
 # ───────────────────────────── 6. Rascunhos ─────────────────────────────
-st.header("6. Rascunhos")
+_passo("6. Documentos", "Escolha o que quer gerar. Cada um vira um rascunho que você edita e baixa em Word.")
 escolhidos = st.multiselect(
     "Documentos a gerar",
     options=list(draft.DOCUMENTOS),
@@ -453,16 +505,25 @@ if fonte and not st.session_state.get("transcricao_anon"):
 if aceitas:
     st.caption(f"{len(aceitas)} referência(s) aceita(s) vão para o relato de supervisão.")
 
-if "evolucao" in escolhidos and not usar_historico:
-    st.caption("A evolução do acompanhamento precisa de sessões anteriores salvas (veja a seção 7) e do histórico ligado.")
+finalidade = ""
+if "laudo" in escolhidos:
+    finalidade = st.text_input(
+        "Para que serve o laudo e para quem? (aparece no documento)",
+        placeholder="Ex.: Solicitação de escola; ou: Encaminhamento a psiquiatra",
+    )
+if {"evolucao", "laudo"} & set(escolhidos) and not (usar_historico and sessoes_anteriores):
+    st.caption(
+        "💡 A evolução e o laudo ficam bem melhores com sessões anteriores guardadas na memória (veja a seção 7, no fim da página)."
+    )
 
-if st.button("Gerar rascunhos", type="primary", disabled=not (fonte.strip() and escolhidos)):
+if st.button("Gerar rascunhos", type="primary", disabled=not (fonte.strip() and escolhidos and _pronto)):
     meta = draft.Meta(
         codigo=codigo,
         sessao=sessao_num,
         data=data_sessao.strftime("%d/%m/%Y"),
         duracao=st.session_state.get("duracao", ""),
         termo=termo,
+        finalidade=finalidade,
     )
     for tipo in escolhidos:
         try:
@@ -502,10 +563,10 @@ for tipo, rotulo in draft.DOCUMENTOS.items():
 
 
 # ───────────────────────────── 7. Memória do paciente ─────────────────────────────
-st.header(f"7. Memória do {termo}")
+_passo(f"7. Memória do {termo}", "Guarda um resumo curto de cada sessão, para dar continuidade nas próximas.")
 st.caption(
-    "Guarda só um **resumo curto** desta sessão, a partir do texto anonimizado e revisado por você. "
-    "Não guarda áudio nem transcrição. Fica neste computador e você pode apagar quando quiser."
+    "Guarda só um **resumo curto**, feito a partir do texto anonimizado. Não guarda áudio nem transcrição, "
+    "e você pode apagar quando quiser."
 )
 anon_ok = bool(st.session_state.get("transcricao_anon"))
 if not codigo.strip():
@@ -546,3 +607,17 @@ else:
             ):
                 pacientes.apagar_paciente(codigo)
                 st.rerun()
+
+
+_faixa.markdown(
+    _faixa_de_passos(
+        [
+            bool(codigo.strip()),
+            bool(st.session_state.get("transcricao", "").strip()),
+            bool(st.session_state.get("transcricao_anon")),
+            bool(notas.strip()),
+            any(f"rascunho_{t}" in st.session_state for t in draft.DOCUMENTOS),
+        ]
+    ),
+    unsafe_allow_html=True,
+)

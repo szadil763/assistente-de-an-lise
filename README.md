@@ -96,6 +96,10 @@ Abra pelo atalho **"Assistente de Sessão (acesso pelo celular no Wi-Fi)"** (Win
 
 Digite o código do paciente (nunca o nome). Depois de anonimizar, na seção **7** clique em *Propor resumo da sessão*, revise e **Salvar na memória**. Só esse resumo curto fica guardado (nunca áudio nem transcrição), neste computador. Nas próximas sessões do mesmo código, o histórico aparece na seção 1 e entra como contexto nos rascunhos, sempre identificado como "sessão anterior". Também dá para gerar o documento **Evolução do acompanhamento** (linha do tempo, temas que se repetem, pendências). Você pode apagar uma sessão ou o histórico inteiro a qualquer momento.
 
+## 📄 Laudo (etapa 4)
+
+Na seção **Documentos** marque *Laudo* e diga para que serve e para quem. O modelo segue a estrutura usual (identificação, demanda, procedimento, análise, conclusão, referências, local/data e assinatura) e usa a memória das sessões anteriores. É um **modelo genérico**: quando houver o laudo que o analista usa, o arquivo `modelos/laudo.md` é trocado. A conclusão vem marcada com *[revisar pelo analista]*, sem diagnóstico fechado.
+
 ## Os modelos de relatório
 
 Ficam na pasta `modelos/` dentro da pasta do app e são arquivos de texto (no Windows: `%LOCALAPPDATA%\Programs\AssistenteDeSessao\app\modelos`). Para adaptar ao seu formato, edite `prontuario.md` e `supervisao.md` (o texto entre colchetes é instrução para o modelo). `_instrucoes_gerais.md` guarda as regras fixas: não inventar, não diagnosticar, marcar o que não consta, citar com tempo.

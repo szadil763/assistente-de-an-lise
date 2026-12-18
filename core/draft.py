@@ -14,10 +14,11 @@ DOCUMENTOS = {
     "prontuario": "Prontuário",
     "supervisao": "Relato para supervisão",
     "evolucao": "Evolução do acompanhamento",
+    "laudo": "Laudo",
 }
 
 # Documentos que só fazem sentido com histórico salvo e que não vêm marcados por padrão.
-SO_COM_HISTORICO = {"evolucao"}
+SO_COM_HISTORICO = {"evolucao", "laudo"}
 PADRAO = ["prontuario", "supervisao"]
 
 # Acima disso, a transcrição é resumida em partes antes do rascunho final.
@@ -32,6 +33,7 @@ class Meta:
     data: str = ""
     duracao: str = ""
     termo: str = "paciente"
+    finalidade: str = ""
 
 
 def ler_modelo(tipo: str) -> str:
@@ -53,6 +55,7 @@ def preencher_cabecalho(modelo: str, meta: Meta) -> str:
         .replace("{sessao}", meta.sessao or "[não informado]")
         .replace("{data}", meta.data or "[não informado]")
         .replace("{duracao}", meta.duracao or "[não informado]")
+        .replace("{finalidade}", meta.finalidade or "[não informado]")
     )
 
 
@@ -62,7 +65,7 @@ def montar_prompt(
     modelo = preencher_cabecalho(ler_modelo(tipo), meta)
     sistema = instrucoes_gerais(meta.termo)
     bloco_ref = ""
-    if tipo == "supervisao":
+    if tipo in ("supervisao", "laudo"):
         bloco_ref = (
             "REFERÊNCIAS ACEITAS PELO ANALISTA (use SOMENTE estas na seção de referências, "
             "copiando a CITAÇÃO exatamente como está; não acrescente nenhuma outra obra, autor ou página):\n"

@@ -85,3 +85,24 @@ def test_app_mostra_historico_e_salva_resumo(monkeypatch):
     # Sem anonimização, o botão de propor fica desligado.
     assert next(b for b in at.button if b.label == "Propor resumo da sessão").disabled
     assert not at.exception
+
+
+def test_laudo_usa_finalidade_historico_e_referencias():
+    meta = draft.Meta(codigo="P-1", sessao="4", data="01/04/2026", finalidade="Solicitação da escola")
+    _, u = draft.montar_prompt("laudo", "texto", "", meta, referencias="Winnicott (1971)", historico="- Sessão 3: x")
+    assert "Solicitação da escola" in u and "{finalidade}" not in u
+    assert "Winnicott (1971)" in u and "- Sessão 3: x" in u
+    assert "Identificação" in u and "Conclusão" in u and "revisar pelo analista" in u
+    _, u = draft.montar_prompt("laudo", "texto", "", meta)
+    assert "[nenhum salvo]" in u
+    assert "laudo" in draft.DOCUMENTOS and "laudo" not in draft.PADRAO
+
+
+def test_app_laudo_pede_finalidade_e_faixa_de_passos():
+    at = AppTest.from_file(str(RAIZ / "app.py"), default_timeout=60).run()
+    assert not at.exception
+    assert not [t for t in at.text_input if t.label.startswith("Para que serve o laudo")]
+    ms = next(m for m in at.multiselect if m.label == "Documentos a gerar")
+    ms.set_value(["prontuario", "laudo"]).run()
+    assert [t for t in at.text_input if t.label.startswith("Para que serve o laudo")]
+    assert any("Quem e quando" in m.value for m in at.markdown)
