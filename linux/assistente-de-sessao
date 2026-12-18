@@ -1,11 +1,11 @@
 #!/bin/sh
 # Abre o Assistente de Sessão. Feche esta janela para encerrar.
 D=/opt/assistente-de-sessao
+PY="$D/python/bin/python3"
 cd "$D/app" || { echo "Instalação incompleta: $D/app não existe."; exit 1; }
 
 # Bibliotecas CUDA instaladas via pip (suporte à placa NVIDIA), se existirem.
-NV="$("$D/venv/bin/python" - <<'EOF' 2>/dev/null
-import os
+NV="$("$PY" - <<'EOF' 2>/dev/null
 try:
     import nvidia.cublas.lib as a, nvidia.cudnn.lib as b
     print(list(a.__path__)[0] + ":" + list(b.__path__)[0])
@@ -16,6 +16,7 @@ EOF
 [ -n "$NV" ] && export LD_LIBRARY_PATH="$NV:${LD_LIBRARY_PATH:-}"
 
 export STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
+export PYTHONDONTWRITEBYTECODE=1
 echo "Abrindo o Assistente de Sessão no navegador (http://localhost:8501)..."
 echo "Deixe esta janela aberta enquanto usa o app. Feche-a para encerrar."
-exec "$D/venv/bin/streamlit" run app.py
+exec "$PY" -m streamlit run app.py

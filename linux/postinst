@@ -1,23 +1,16 @@
 #!/bin/sh
-# Cria o ambiente Python do app e instala as dependências (precisa de internet).
-set -e
+# O pacote já traz Python e bibliotecas. Aqui só se ativa a placa NVIDIA, se houver.
+# Nada daqui derruba a instalação.
 D=/opt/assistente-de-sessao
 
 case "$1" in
   configure)
-    echo "Assistente de Sessão: instalando dependências (pode demorar alguns minutos)..."
-    rm -rf "$D/venv"
-    python3 -m venv "$D/venv"
-    "$D/venv/bin/python" -m pip install --quiet --upgrade pip
-    "$D/venv/bin/pip" install --quiet -r "$D/app/requirements.txt"
-
-    # Placa NVIDIA: instala as bibliotecas CUDA (cerca de 1 GB). Não é fatal se falhar.
     if command -v nvidia-smi >/dev/null 2>&1; then
-      echo "Placa NVIDIA detectada: instalando suporte para acelerar a transcrição..."
-      "$D/venv/bin/pip" install --quiet -r "$D/app/requirements-gpu.txt" \
+      echo "Placa NVIDIA detectada: baixando o suporte para acelerar a transcrição (cerca de 1 GB)..."
+      "$D/python/bin/python3" -m pip install --quiet --no-warn-script-location \
+        -r "$D/app/requirements-gpu.txt" \
         || echo "Aviso: não consegui instalar o suporte à placa; o app usará o processador."
     fi
-
     if command -v update-desktop-database >/dev/null 2>&1; then
       update-desktop-database -q /usr/share/applications || true
     fi

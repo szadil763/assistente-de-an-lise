@@ -59,7 +59,6 @@ jobs:
 
       - name: Pacote .deb
         run: |
-          pip install pillow
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V="${GITHUB_REF_NAME#v}"
           elif [[ "$GITHUB_REF" == refs/heads/main ]]; then V="$(tr -d '[:space:]' < VERSION)"
           else V="0.0.0~dev"; fi

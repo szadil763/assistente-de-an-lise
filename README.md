@@ -28,8 +28,12 @@ Todas as versões ficam na [página de downloads](https://github.com/szadil763/a
    ```bash
    sudo apt install ./AssistenteDeSessao-Linux.deb
    ```
-2. A instalação baixa as bibliotecas do app e leva alguns minutos. Depois procure **Assistente de Sessão** no menu de aplicativos.
+2. Pronto: o pacote já traz o Python e as bibliotecas, então **não precisa de internet para instalar** nem de nenhum outro programa. Procure **Assistente de Sessão** no menu de aplicativos.
 3. O Ollama é instalado à parte: no primeiro uso o app mostra o comando exato para copiar e colar no Terminal.
+
+Serve para Ubuntu 20.04 ou mais novo, Debian 10 ou mais novo e derivados, em computadores de 64 bits comuns (amd64). Em computadores ARM, ou em outras distribuições (Fedora, Arch…), use a instalação manual descrita no fim desta página (`bash instalar.sh`).
+
+Se a instalação falhar, rode o comando acima no terminal e envie a mensagem de erro completa.
 
 ### No primeiro uso (nos dois sistemas)
 

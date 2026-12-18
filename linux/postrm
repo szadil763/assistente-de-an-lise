@@ -1,11 +1,8 @@
 #!/bin/sh
-# O ambiente Python é criado na instalação (não pertence ao pacote), então removemos aqui.
-set -e
+# Remove também o que foi adicionado depois da instalação (suporte à placa NVIDIA).
 case "$1" in
   remove|purge)
-    rm -rf /opt/assistente-de-sessao/venv
-    rmdir /opt/assistente-de-sessao/app 2>/dev/null || true
-    rmdir /opt/assistente-de-sessao 2>/dev/null || true
+    rm -rf /opt/assistente-de-sessao
     ;;
 esac
 exit 0
