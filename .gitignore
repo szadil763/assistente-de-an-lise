@@ -1,0 +1,22 @@
+# Ambiente e caches
+.venv/
+__pycache__/
+.pytest_cache/
+
+# NUNCA versionar dados de pacientes: áudios, transcrições e relatórios
+*.mp3
+*.m4a
+*.wav
+*.ogg
+*.opus
+*.aac
+*.flac
+*.wma
+*.amr
+*.mp4
+*.webm
+*.docx
+*.pdf
+transcricoes/
+relatorios/
+audios/

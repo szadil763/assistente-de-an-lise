@@ -1,0 +1,92 @@
+"""Cliente do Ollama (modelo de linguagem local).
+
+Por privacidade, só aceita endereços locais (127.0.0.1 / localhost).
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Iterator
+from urllib.parse import urlparse
+
+import requests
+
+URL_PADRAO = "http://127.0.0.1:11434"
+_HOSTS_LOCAIS = {"127.0.0.1", "localhost", "::1", "[::1]"}
+
+
+class ErroPrivacidade(Exception):
+    pass
+
+
+class ErroModelo(Exception):
+    pass
+
+
+def validar_local(url: str) -> str:
+    host = (urlparse(url).hostname or "").lower()
+    if host not in _HOSTS_LOCAIS and f"[{host}]" not in _HOSTS_LOCAIS:
+        raise ErroPrivacidade(
+            f"O endereço '{url}' não é local. Para proteger o sigilo, o app só "
+            "conversa com um modelo rodando neste computador."
+        )
+    return url.rstrip("/")
+
+
+def listar_modelos(url: str = URL_PADRAO) -> list[str]:
+    url = validar_local(url)
+    try:
+        r = requests.get(f"{url}/api/tags", timeout=5)
+        r.raise_for_status()
+    except requests.RequestException as e:
+        raise ErroModelo(
+            "Não consegui falar com o Ollama. Ele está instalado e aberto? "
+            f"({e.__class__.__name__})"
+        ) from e
+    return sorted(m["name"] for m in r.json().get("models", []))
+
+
+def conversar_stream(
+    modelo: str,
+    sistema: str,
+    usuario: str,
+    url: str = URL_PADRAO,
+    num_ctx: int = 16384,
+    temperatura: float = 0.2,
+    timeout: int = 3600,
+) -> Iterator[str]:
+    """Gera a resposta aos poucos (pedaços de texto)."""
+    url = validar_local(url)
+    corpo = {
+        "model": modelo,
+        "stream": True,
+        "messages": [
+            {"role": "system", "content": sistema},
+            {"role": "user", "content": usuario},
+        ],
+        "options": {"num_ctx": num_ctx, "temperature": temperatura},
+    }
+    try:
+        with requests.post(f"{url}/api/chat", json=corpo, stream=True, timeout=timeout) as r:
+            if r.status_code == 404:
+                raise ErroModelo(
+                    f"Modelo '{modelo}' não encontrado. Baixe com: ollama pull {modelo}"
+                )
+            r.raise_for_status()
+            for linha in r.iter_lines():
+                if not linha:
+                    continue
+                dados = json.loads(linha)
+                if "error" in dados:
+                    raise ErroModelo(dados["error"])
+                pedaco = dados.get("message", {}).get("content", "")
+                if pedaco:
+                    yield pedaco
+                if dados.get("done"):
+                    break
+    except requests.RequestException as e:
+        raise ErroModelo(f"Falha ao conversar com o Ollama: {e}") from e
+
+
+def conversar(modelo: str, sistema: str, usuario: str, **kw) -> str:
+    return "".join(conversar_stream(modelo, sistema, usuario, **kw))
