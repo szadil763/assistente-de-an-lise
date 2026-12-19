@@ -87,6 +87,8 @@ O computador precisa estar ligado e com o app aberto.
 
 **Ícone no celular:** com o link aberto no celular, use *Instalar app / Adicionar à tela inicial* (Android, Chrome) ou *Compartilhar > Adicionar à Tela de Início* (iPhone, Safari). O app passa a abrir em tela cheia, como um aplicativo. Ele continua rodando no computador do analista.
 
+**Gravar a sessão pelo celular:** o painel *📱 Acesso pelo celular* mostra também o endereço da página de gravação (o mesmo link com `/?modo=gravar`). Com o app instalado como ícone, segure o ícone e escolha *Gravar sessão*. O áudio vai para o computador (pasta `gravacoes`, dentro da pasta de dados) e aparece na seção 2 como *Gravações recebidas do celular*, para transcrever e, por padrão, apagar em seguida. Deixe o celular carregando e com a tela ligada: se a tela travar, o navegador pode interromper a gravação. Exige HTTPS (Tailscale).
+
 ### Alternativa: Wi-Fi de casa ou do consultório
 Abra pelo atalho **"Assistente de Sessão (acesso pelo celular no Wi-Fi)"** (Windows) ou pelo menu *Abrir com acesso pelo celular* / `assistente-de-sessao --rede` (Linux). Na primeira vez será pedida uma **senha** (mínimo 8 caracteres). O terminal mostra o link e o QR code. A conexão **não é criptografada**: use só em rede de confiança.
 

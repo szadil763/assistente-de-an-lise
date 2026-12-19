@@ -21,5 +21,18 @@
    "type": "image/png",
    "purpose": "any"
   }
+ ],
+ "shortcuts": [
+  {
+   "name": "Gravar sessão",
+   "short_name": "Gravar",
+   "url": "/?modo=gravar",
+   "icons": [
+    {
+     "src": "/app/static/icone-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  }
  ]
 }

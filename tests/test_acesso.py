@@ -148,13 +148,13 @@ def test_modo_rede_pede_senha_antes_de_mostrar_qualquer_coisa(monkeypatch):
     acesso.definir_senha("senha-do-teste-1")
     at = _app().run()
     assert not at.exception
-    assert not [b for b in at.button if b.label == "Transcrever"]  # conteúdo escondido
+    assert not [b for b in at.button if b.label == "Transcrever o arquivo"]  # conteúdo escondido
     assert not at.sidebar.selectbox  # nem a barra lateral
 
     at.text_input[0].set_value("senha-do-teste-1")
     next(b for b in at.button if b.label == "Entrar").click().run()
     assert "autenticado" in at.session_state
-    assert [b for b in at.button if b.label == "Transcrever"]  # agora aparece
+    assert [b for b in at.button if b.label == "Transcrever o arquivo"]  # agora aparece
 
 
 def test_modo_rede_senha_errada_nao_entra(monkeypatch):
@@ -165,7 +165,7 @@ def test_modo_rede_senha_errada_nao_entra(monkeypatch):
     next(b for b in at.button if b.label == "Entrar").click().run()
     assert any("incorreta" in e.value for e in at.error)
     assert "autenticado" not in at.session_state
-    assert not [b for b in at.button if b.label == "Transcrever"]
+    assert not [b for b in at.button if b.label == "Transcrever o arquivo"]
 
 
 def test_modo_rede_bloqueia_apos_muitas_tentativas(monkeypatch):
@@ -181,7 +181,7 @@ def test_modo_rede_bloqueia_apos_muitas_tentativas(monkeypatch):
 
 def test_sem_modo_rede_nao_pede_senha():
     at = _app().run()
-    assert [b for b in at.button if b.label == "Transcrever"]
+    assert [b for b in at.button if b.label == "Transcrever o arquivo"]
 
 
 def test_painel_sem_tailscale_orienta_a_instalar(monkeypatch, tmp_path):

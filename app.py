@@ -16,7 +16,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from core import versao, pacientes, acesso, anonymize, biblioteca, draft, llm, sugestoes
+from core import gravacoes, versao, pacientes, acesso, anonymize, biblioteca, draft, llm, sugestoes
 from core.docs import markdown_para_docx
 from core.transcribe import formatar_tempo, tem_gpu, transcrever, trechos_para_texto
 
@@ -119,6 +119,40 @@ def _exigir_senha() -> None:
 
 _exigir_senha()
 
+
+def _pagina_gravar() -> None:
+    """Página simples para gravar a sessão pelo celular. O áudio vai para o computador do analista."""
+    st.title("🎙️ Gravar sessão")
+    st.caption("O áudio é guardado no computador do analista. Depois ele transcreve pela tela principal.")
+    st.markdown(
+        "1. Deixe o celular **carregando** e com a **tela ligada** (travar a tela pode parar a gravação).\n"
+        "2. Toque no microfone para começar. Toque no quadrado para terminar.\n"
+        "3. Toque em **Enviar para o computador**."
+    )
+    st.components.v1.html(
+        """<script>
+const p = window.parent;
+async function ligar() { try { if (p.navigator.wakeLock && p.document.visibilityState === 'visible') { await p.navigator.wakeLock.request('screen'); } } catch (e) {} }
+ligar(); p.document.addEventListener('visibilitychange', ligar);
+</script>""",
+        height=0,
+    )
+    audio = st.audio_input("Gravação", key="gravacao_celular")
+    if audio is not None:
+        st.audio(audio)
+        if st.button("Enviar para o computador", type="primary"):
+            try:
+                g = gravacoes.salvar(audio.getvalue(), "wav")
+                st.success(f"Pronto! Gravação guardada no computador ({g.rotulo}). Você já pode fechar esta página.")
+            except (ValueError, OSError) as e:
+                st.error(f"Não consegui guardar: {e}")
+    st.link_button("Voltar ao app", "/")
+
+
+if st.query_params.get("modo") == "gravar":
+    _pagina_gravar()
+    st.stop()
+
 TIPOS_AUDIO = ["mp3", "m4a", "wav", "ogg", "opus", "aac", "flac", "wma", "mp4", "webm", "amr"]
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
@@ -190,6 +224,7 @@ def _painel_acesso() -> None:
         st.code(est.url, language=None)
         st.image(acesso.qr_svg(est.url), width=170)
         st.caption("Abra no celular com o Tailscale ligado. Só os seus aparelhos conseguem entrar.")
+        st.markdown(f"🎙️ **Página de gravação:** {est.url}/?modo=gravar")
         st.caption(
             "**Para ter o ícone na tela inicial:** no Android (Chrome), toque nos três pontinhos e em "
             "*Instalar app* ou *Adicionar à tela inicial*. No iPhone (Safari), toque em *Compartilhar* e em "
@@ -343,12 +378,8 @@ if sessoes_anteriores:
 
 # ───────────────────────────── 2. Áudio ─────────────────────────────
 _passo("2. Gravação da sessão", "Escolha o arquivo de áudio. A transcrição leva alguns minutos; você pode corrigir o texto depois.")
-arquivo = st.file_uploader("Arquivo de áudio da sessão", type=TIPOS_AUDIO)
-if st.button("Transcrever", type="primary", disabled=arquivo is None):
-    sufixo = Path(arquivo.name).suffix or ".audio"
-    with tempfile.NamedTemporaryFile(delete=False, suffix=sufixo) as f:
-        f.write(arquivo.getbuffer())
-        caminho = f.name
+
+def _transcrever_arquivo(caminho: str, apagar_depois: bool) -> None:
     try:
         barra = st.progress(0.0, text="Carregando o modelo (na primeira vez, baixa da internet)…")
         trechos = transcrever(
@@ -366,11 +397,35 @@ if st.button("Transcrever", type="primary", disabled=arquivo is None):
         st.success("Transcrição pronta. Confira e corrija abaixo.")
     except Exception as e:  # noqa: BLE001 - mostramos o erro ao usuário
         st.error(f"Não consegui transcrever: {e}")
+        return
     finally:
-        try:
-            os.remove(caminho)  # a cópia temporária é apagada sempre
-        except OSError:
-            pass
+        if apagar_depois:
+            try:
+                os.remove(caminho)
+            except OSError:
+                pass
+
+
+recebidas = gravacoes.listar()
+if recebidas:
+    with st.container(border=True):
+        st.markdown("📱 **Gravações recebidas do celular**")
+        escolhida = st.selectbox("Escolha a gravação", recebidas, format_func=lambda g: g.rotulo)
+        apagar_apos = st.checkbox("Apagar a gravação do computador depois de transcrever", value=True)
+        r1, r2 = st.columns(2)
+        if r1.button("Transcrever esta gravação", type="primary"):
+            _transcrever_arquivo(str(escolhida.caminho), apagar_apos)
+        if r2.button("Apagar esta gravação"):
+            gravacoes.apagar(escolhida.caminho)
+            st.rerun()
+
+arquivo = st.file_uploader("Ou escolha um arquivo de áudio do computador", type=TIPOS_AUDIO)
+if st.button("Transcrever o arquivo", type="primary", disabled=arquivo is None):
+    sufixo = Path(arquivo.name).suffix or ".audio"
+    with tempfile.NamedTemporaryFile(delete=False, suffix=sufixo) as f:
+        f.write(arquivo.getbuffer())
+        caminho = f.name
+    _transcrever_arquivo(caminho, True)  # a cópia temporária é apagada sempre
 
 st.text_area(
     "Transcrição (editável; os tempos entre colchetes servem para citar trechos)",
