@@ -303,22 +303,49 @@ with abas[7]:
 
 with topo:
     # ───────────────────────────── Cabeçalho ─────────────────────────────
-    st.title("🗂️ Assistente de Sessão")
-    st.caption("Do áudio da consulta ao rascunho dos seus documentos, em poucos passos. Tudo neste computador.")
-
-
     @st.cache_data(ttl=6 * 3600, show_spinner=False)
     def _ultima_versao() -> str:
         return versao.versao_publicada()
 
+    _nova = _ultima_versao() if avisar_versao else ""
+    _ha_nova = bool(_nova and versao.e_mais_nova(_nova, atualizar.versao_em_uso() or versao.versao_instalada()))
 
-    if avisar_versao:
-        _nova = _ultima_versao()
-        if _nova and versao.e_mais_nova(_nova, versao.versao_instalada()):
-            with st.container(border=True):
-                st.markdown(f"🆕 **Há uma versão nova do app: {_nova}** (você usa a {versao.versao_instalada()}).")
-                st.caption("Baixe e instale por cima; seus dados continuam guardados.")
-                st.link_button("Baixar a versão nova", versao.link_instalador())
+    _t1, _t2 = st.columns([3, 1], vertical_alignment="center")
+    _t1.title("🗂️ Assistente de Sessão")
+    _clicou_atualizar = _t2.button(
+        "🔄 Atualizar", type="primary" if _ha_nova else "secondary", use_container_width=True,
+        help="Atualiza o app, instala as bibliotecas novas e atualiza os modelos. Seus dados não são mexidos.",
+    )
+    st.caption("Do áudio da consulta ao rascunho dos seus documentos, em poucos passos. Tudo neste computador.")
+
+    if _clicou_atualizar:
+        with st.status("Atualizando… pode demorar alguns minutos. Deixe esta janela aberta.", expanded=True) as _status:
+            _barra = st.progress(0.0, text="Começando…")
+            _modelos_em_uso = [m for m in {modelo_llm, modelo_busca} if m and llm.tem_modelo(m, modelos_disponiveis)]
+            _res = atualizar.atualizar_tudo(
+                url_ollama, _modelos_em_uso, lambda p, t: _barra.progress(min(p, 1.0), text=t)
+            )
+            _status.update(label="Atualização concluída" if not _res.erro else "Atualização concluída, com avisos",
+                           state="complete", expanded=False)
+        st.session_state["res_atualizacao"] = _res
+        _ultima_versao.clear()
+
+    _r = st.session_state.get("res_atualizacao")
+    if _r is not None:
+        with st.container(border=True):
+            for _linha in _r.linhas:
+                st.markdown(_linha)
+            if _r.reiniciar:
+                if os.environ.get("ASSISTENTE_REINICIAVEL") == "1":
+                    st.write("Para usar a versão nova, o app precisa abrir de novo (leva alguns segundos).")
+                    if st.button("Reiniciar o app agora", type="primary"):
+                        st.write("Reiniciando… esta página volta sozinha.")
+                        time.sleep(0.5)
+                        os._exit(75)
+                else:
+                    st.write("Para usar a versão nova, **feche o app (a janela preta) e abra de novo**.")
+    elif _ha_nova:
+        st.info(f"🆕 Há uma versão nova do app ({_nova}). Clique em **Atualizar**.", icon="🔄")
     st.info(
         "**Privado:** o áudio, o texto e os rascunhos **não saem deste computador**. "
         "Os rascunhos são um apoio: **você revisa e assina**. Depois de conferir, apague o áudio original.",

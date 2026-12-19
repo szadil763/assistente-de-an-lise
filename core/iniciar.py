@@ -70,28 +70,43 @@ def main(argv: list[str]) -> int:
     if versao.avisar_ligado():
         atualizar.promover()  # atualização baixada na vez anterior
         print("Procurando atualizações…")
-        st = atualizar.atualizar_agora()
+        st = atualizar.atualizar_agora(progresso=lambda p, t: print("  " + t))
         if st == atualizar.StatusAtualizacao.PRONTA:
             print(f"Atualizado para a versão {atualizar.versao_em_uso()}.")
         elif st == atualizar.StatusAtualizacao.PRECISA_INSTALADOR:
             print("Há uma versão nova que precisa do instalador completo (o app avisa na tela).")
+        elif st == atualizar.StatusAtualizacao.PACOTES_FALHARAM:
+            print("Não consegui instalar as bibliotecas da versão nova; seguindo com a versão atual.")
 
     env["ASSISTENTE_BASE"] = str(PASTA_APP)
+    env["ASSISTENTE_REINICIAVEL"] = "1"  # o app pode pedir para ser reaberto (botão Atualizar)
     nome_ts = acesso.nome_tailscale()
     print(f"Abrindo o Assistente de Sessão (porta {porta})...")
     print("Deixe esta janela aberta enquanto usa o app. Feche-a para encerrar.")
     try:
-        pasta = atualizar.pasta_do_app()
-        if pasta.resolve() != PASTA_APP.resolve():
-            inicio = time.time()
-            codigo = subprocess.call(montar_comando(porta, rede, nome_ts, pasta), cwd=pasta, env=env)
-            if codigo == 0 or time.time() - inicio > 30:
+        while True:
+            codigo = _rodar_uma_vez(porta, rede, nome_ts, env)
+            if codigo != CODIGO_REINICIAR:
                 return codigo
-            print("A versão atualizada não abriu; voltando para a versão instalada.")
-            atualizar.descartar_atualizada()
-        return subprocess.call(montar_comando(porta, rede, nome_ts), cwd=PASTA_APP, env=env)
+            print("Reiniciando o app com a versão atualizada…")
+            atualizar.promover()
     except KeyboardInterrupt:
         return 0
+
+
+CODIGO_REINICIAR = 75
+
+
+def _rodar_uma_vez(porta: int, rede: bool, nome_ts: str, env: dict) -> int:
+    pasta = atualizar.pasta_do_app()
+    if pasta.resolve() != PASTA_APP.resolve():
+        inicio = time.time()
+        codigo = subprocess.call(montar_comando(porta, rede, nome_ts, pasta), cwd=pasta, env=env)
+        if codigo in (0, CODIGO_REINICIAR) or time.time() - inicio > 30:
+            return codigo
+        print("A versão atualizada não abriu; voltando para a versão instalada.")
+        atualizar.descartar_atualizada()
+    return subprocess.call(montar_comando(porta, rede, nome_ts), cwd=PASTA_APP, env=env)
 
 
 if __name__ == "__main__":

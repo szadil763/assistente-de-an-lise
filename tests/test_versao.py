@@ -45,16 +45,37 @@ def test_preferencia_persiste():
 def test_app_mostra_aviso_so_quando_ha_versao_nova(monkeypatch):
     monkeypatch.setattr(versao, "versao_publicada", lambda *a, **k: "99.0.0")
     at = AppTest.from_file(str(RAIZ / "app.py"), default_timeout=60).run()
-    assert any("versão nova do app: 99.0.0" in m.value for m in at.markdown)
+    assert any("versão nova do app (99.0.0)" in i.value for i in at.info)
     assert not at.exception
 
 
 def test_app_sem_aviso_na_mesma_versao_ou_desligado(monkeypatch):
     monkeypatch.setattr(versao, "versao_publicada", lambda *a, **k: versao.versao_instalada())
     at = AppTest.from_file(str(RAIZ / "app.py"), default_timeout=60).run()
-    assert not any("versão nova do app" in m.value for m in at.markdown)
+    assert not any("versão nova do app" in i.value for i in at.info)
     versao.definir_avisar(False)
     monkeypatch.setattr(versao, "versao_publicada", lambda *a, **k: "99.0.0")
     import streamlit as st; st.cache_data.clear()
     at = AppTest.from_file(str(RAIZ / "app.py"), default_timeout=60).run()
-    assert not any("versão nova do app" in m.value for m in at.markdown)
+    assert not any("versão nova do app" in i.value for i in at.info)
+
+
+def test_botao_atualizar_mostra_o_resultado_e_pede_reinicio(monkeypatch):
+    from core import atualizar
+
+    monkeypatch.setattr(versao, "versao_publicada", lambda *a, **k: "99.0.0")
+    monkeypatch.delenv("ASSISTENTE_REINICIAVEL", raising=False)
+    res = atualizar.Resultado(linhas=["✅ App atualizado para a versão 99.0.0"], reiniciar=True, erro=False)
+    monkeypatch.setattr(atualizar, "atualizar_tudo", lambda *a, **k: res)
+    at = AppTest.from_file(str(RAIZ / "app.py"), default_timeout=60).run()
+    botao = [b for b in at.button if "Atualizar" in b.label][0]
+    botao.click()
+    at.run()
+    textos = " ".join(m.value for m in at.markdown)
+    assert "atualizado para a versão 99.0.0" in textos
+    assert "feche o app" in textos  # fora do iniciador, pede para reabrir à mão
+    monkeypatch.setenv("ASSISTENTE_REINICIAVEL", "1")
+    at = AppTest.from_file(str(RAIZ / "app.py"), default_timeout=60).run()
+    [b for b in at.button if "Atualizar" in b.label][0].click()
+    at.run()
+    assert any(b.label == "Reiniciar o app agora" for b in at.button)

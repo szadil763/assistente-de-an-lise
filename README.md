@@ -118,6 +118,16 @@ Ao abrir, o app consulta a página pública de releases do GitHub e, se houver v
 - A atualização é código publicado por este repositório. Quem controla a conta do GitHub controla as atualizações: proteja-a com verificação em duas etapas.
 - Quem já tinha uma versão anterior à 0.10.0 precisa instalar a 0.10.0 uma vez, à mão. Dali em diante é tudo automático.
 
+### 🔄 Botão "Atualizar"
+
+No topo do app há o botão **🔄 Atualizar** (fica destacado quando existe versão nova). Um clique:
+1. baixa e confere a versão nova do app;
+2. instala sozinho as bibliotecas que a versão nova precisar (se a instalação falhar, o app continua na versão atual);
+3. atualiza os modelos de IA em uso (só baixa o que mudou);
+4. oferece **Reiniciar o app agora** — o app reabre em poucos segundos já na versão nova.
+
+Seus pacientes, obras e gravações não são mexidos. Só uma mudança no próprio instalador (raro) pede reinstalar.
+
 ## 🔎 PDFs digitalizados (OCR automático)
 
 Se uma obra for um PDF só de imagens (escaneado), o app faz o reconhecimento do texto sozinho, em português, no próprio computador (pode levar alguns minutos por obra). A obra aparece marcada como *lida por OCR*: o reconhecimento pode ter erros pontuais, então **confira as citações** antes de usar. No Windows o OCR já vem no instalador; no Linux o `.deb` recomenda o `tesseract-ocr` e o `tesseract-ocr-por` (se faltar: `sudo apt install tesseract-ocr tesseract-ocr-por`).

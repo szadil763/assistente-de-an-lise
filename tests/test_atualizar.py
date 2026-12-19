@@ -167,3 +167,78 @@ def test_se_o_app_atualizado_nao_abre_volta_para_a_base(monkeypatch, tmp_path, c
     assert chamadas == [ov.resolve(), iniciar.PASTA_APP.resolve()]
     assert not ov.exists()  # foi descartado
     assert "voltando para a versão instalada" in capsys.readouterr().out
+
+
+# ───────────── botão Atualizar: bibliotecas, modelos, reinício ─────────────
+def test_biblioteca_nova_e_instalada_pelo_botao_e_registrada(servidor, monkeypatch):
+    chamadas = []
+    monkeypatch.setattr(atualizar, "instalar_requisitos", lambda caminho, prog=None: chamadas.append(Path(caminho).read_text()))
+    servidor["zip"] = _zip(req_sha="b" * 64, extra={"requirements.txt": "novabib>=1\n"})
+    of = _oferta(servidor)
+    assert atualizar.preparar(of) == S.PRECISA_INSTALADOR  # sem permissão para instalar: só avisa
+    assert chamadas == []
+    assert atualizar.preparar(of, instalar_pacotes=True) == S.PRONTA
+    assert chamadas == ["novabib>=1\n"]
+    assert atualizar.sha_requisitos_instalados() == "b" * 64
+    # a próxima versão com a mesma lista de bibliotecas não pede instalar de novo
+    servidor["zip"], servidor["versao"] = _zip("99.0.1", req_sha="b" * 64), "99.0.1"
+    assert atualizar.preparar(_oferta(servidor)) == S.PRONTA
+
+
+def test_falha_ao_instalar_biblioteca_mantem_a_versao_atual(servidor, monkeypatch):
+    def quebra(*a, **k):
+        raise ValueError("sem internet")
+
+    monkeypatch.setattr(atualizar, "instalar_requisitos", quebra)
+    servidor["zip"] = _zip(req_sha="c" * 64)
+    assert atualizar.preparar(_oferta(servidor), instalar_pacotes=True) == S.PACOTES_FALHARAM
+    assert not atualizar.pasta_nova().exists() and not atualizar.pasta_atual().exists()
+    assert atualizar.sha_requisitos_instalados() == atualizar.sha_requisitos_base()
+
+
+def test_pip_de_verdade_com_arquivo_vazio_e_erro_claro(tmp_path):
+    req = tmp_path / "r.txt"; req.write_text("pacote-que-nao-existe-xyz-123==9.9\n")
+    with pytest.raises(ValueError):
+        atualizar.instalar_requisitos(req)
+
+
+def test_atualizar_tudo_atualiza_codigo_e_modelos(servidor, monkeypatch):
+    from core import llm
+
+    servidor["zip"] = _zip()
+    original = atualizar.consultar
+    monkeypatch.setattr(atualizar, "consultar", lambda timeout=5.0, url_api=None: original(url_api=servidor["api"]))
+    puxados = []
+    monkeypatch.setattr(llm, "baixar_modelo_stream", lambda m, url: iter([(puxados.append(m) or "ok", 5, 10)]))
+    marcas = []
+    r = atualizar.atualizar_tudo("http://127.0.0.1:11434", ["qwen2.5:7b", "bge-m3"], lambda p, t: marcas.append(p))
+    assert r.reiniciar and not r.erro
+    assert any("atualizado para a versão 99.0.0" in l for l in r.linhas)
+    assert puxados == ["qwen2.5:7b", "bge-m3"] and sum("em dia" in l for l in r.linhas) == 2
+    assert marcas[-1] == 1.0 and all(a <= b for a, b in zip(marcas, marcas[1:]))
+    # já atualizado: não pede reinício
+    r2 = atualizar.atualizar_tudo("http://127.0.0.1:11434", [], lambda p, t: None)
+    assert not r2.reiniciar and any("já está na versão mais nova" in l for l in r2.linhas)
+
+
+def test_atualizar_tudo_sem_internet_avisa_e_nao_quebra(monkeypatch):
+    monkeypatch.setattr(atualizar, "consultar", lambda timeout=5.0, url_api=None: None)
+    r = atualizar.atualizar_tudo("http://127.0.0.1:11434", [], lambda p, t: None)
+    assert r.erro and not r.reiniciar and "sem internet" in r.linhas[0]
+
+
+def test_codigo_75_reabre_o_app_sem_cair_na_base(monkeypatch):
+    from core import acesso, versao
+
+    versao.definir_avisar(False)
+    monkeypatch.setattr(acesso, "nome_tailscale", lambda: "")
+    codigos = iter([75, 75, 0])
+    chamadas = []
+
+    def falso(cmd, cwd=None, env=None):
+        chamadas.append(env.get("ASSISTENTE_REINICIAVEL"))
+        return next(codigos)
+
+    monkeypatch.setattr(iniciar.subprocess, "call", falso)
+    assert iniciar.main([]) == 0
+    assert chamadas == ["1", "1", "1"]
