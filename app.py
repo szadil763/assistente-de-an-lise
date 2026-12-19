@@ -16,7 +16,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from core import atualizar, piloto, gravacoes, versao, pacientes, acesso, anonymize, biblioteca, draft, llm, sugestoes
+from core import atualizar, piloto, preparo, gravacoes, versao, pacientes, acesso, anonymize, biblioteca, draft, llm, sugestoes
 from core.docs import markdown_para_docx
 from core.transcribe import formatar_tempo, tem_gpu, transcrever, trechos_para_texto
 
@@ -240,13 +240,14 @@ with abas[7]:
     st.header("Ajustes")
     st.caption("Normalmente você não precisa mexer aqui.")
     gpu = _gpu_disponivel()
+    _plano = preparo.planejar(gpu)
     st.caption("Placa NVIDIA detectada ✅" if gpu else "Sem placa NVIDIA detectada: usando processador (mais lento).")
 
     modelo_whisper = st.selectbox(
         "Modelo de transcrição",
         ["large-v3", "medium", "small", "base"],
-        index=0 if gpu else 2,
-        help="large-v3 é o mais preciso; no processador, prefira small ou medium.",
+        index=["large-v3", "medium", "small", "base"].index(_plano.whisper),
+        help="large-v3 é o mais preciso; no processador, prefira small ou medium. O app já escolheu o que serve neste computador.",
     )
     dispositivo = st.selectbox("Dispositivo", ["auto", "cuda", "cpu"], index=0)
     vocabulario = st.text_area(
@@ -269,10 +270,10 @@ with abas[7]:
     modelos_chat = [m for m in modelos_disponiveis if not llm.eh_modelo_de_busca(m)]
 
     if modelos_chat:
-        padrao = next((i for i, m in enumerate(modelos_chat) if llm.tem_modelo(llm.MODELO_RECOMENDADO, [m])), 0)
+        padrao = next((i for i, m in enumerate(modelos_chat) if llm.tem_modelo(_plano.llm, [m])), 0)
         modelo_llm = st.selectbox("Modelo de linguagem", modelos_chat, index=padrao)
     else:
-        modelo_llm = st.text_input("Modelo de linguagem", llm.MODELO_RECOMENDADO)
+        modelo_llm = st.text_input("Modelo de linguagem", _plano.llm)
     modelo_busca = st.text_input(
         "Modelo de busca nas obras",
         llm.MODELO_BUSCA,
@@ -326,32 +327,47 @@ with topo:
 
 
     def _preparo() -> bool:
-        """Mostra o que falta instalar, em linguagem simples. Devolve True se está tudo pronto."""
-        if ollama_fora:
+        """Primeira abertura: mostra o que falta e prepara tudo com um clique. True se já dá para escrever."""
+        lista = preparo.etapas(_plano, url_ollama)
+        pendentes = [e for e in lista if not e.pronta()]
+        essencial_ok = (not ollama_fora) and bool(modelos_chat)
+        if not pendentes:
+            return True
+        if ollama_fora and not sys.platform == "win32":
             with st.container(border=True):
                 st.subheader("Falta um programa: o Ollama")
                 st.write("Ele é quem escreve os rascunhos, dentro do seu computador. Instale uma única vez.")
-                if sys.platform.startswith("linux"):
-                    st.write("1. Abra o **Terminal** e cole o comando abaixo (digite a senha do computador quando pedir):")
-                    st.code("curl -fsSL https://ollama.com/install.sh | sh", language="bash")
-                    st.write("2. Volte aqui e clique em **Verificar de novo**.")
-                else:
-                    st.write("1. Clique no botão abaixo, baixe e instale (é só ir clicando em *Avançar*).")
-                    st.link_button("Baixar o Ollama", "https://ollama.com/download")
-                    st.write("2. Abra o Ollama (aparece um ícone perto do relógio) e clique em **Verificar de novo**.")
+                st.write("1. Abra o **Terminal** e cole o comando abaixo (digite a senha do computador quando pedir):")
+                st.code("curl -fsSL https://ollama.com/install.sh | sh", language="bash")
+                st.write("2. Volte aqui e clique em **Verificar de novo**. Depois o app prepara o resto sozinho.")
                 st.button("Verificar de novo", type="primary")
             return False
-        if not modelos_chat:
-            with st.container(border=True):
-                st.subheader("Falta baixar o modelo de escrita")
-                st.write(
-                    f"São cerca de 5 GB, só uma vez, e precisa de internet. Pode demorar; deixe esta janela aberta."
-                )
-                if st.button("Baixar o modelo de escrita", type="primary"):
-                    _baixar_modelo(llm.MODELO_RECOMENDADO, url_ollama)
-            return False
-        return True
-
+        with st.container(border=True):
+            st.subheader("Primeira abertura: vamos preparar o computador")
+            st.write(
+                "Falta baixar alguns programas e modelos. **É só uma vez** e precisa de internet. "
+                "Pode demorar (de 20 a 40 minutos, conforme a internet). Deixe esta janela aberta."
+            )
+            st.caption(_plano.resumo() + " Escolhi os tamanhos que servem bem para ele.")
+            if _plano.aviso:
+                st.warning(_plano.aviso, icon="⚠️")
+            for e in lista:
+                pronta_ = e.pronta()
+                st.markdown(f"{'✅' if pronta_ else '⬜'} {e.nome}" + ("" if pronta_ else f" · {e.detalhe}"))
+            if st.button("Preparar tudo", type="primary"):
+                barra = st.progress(0.0, text="Começando…")
+                try:
+                    preparo.executar_todas(lista, lambda p, t: barra.progress(min(p, 1.0), text=t), url_ollama)
+                except preparo.ErroPreparo as e:
+                    barra.empty()
+                    st.error(f"{e}")
+                    st.caption("Confira a internet e clique em **Preparar tudo** de novo: o que já foi baixado não se perde.")
+                else:
+                    st.rerun()
+            if ollama_fora:
+                st.link_button("Prefiro baixar o Ollama eu mesmo", "https://ollama.com/download")
+                st.button("Verificar de novo")
+        return essencial_ok
 
     _pronto = _preparo()
 
