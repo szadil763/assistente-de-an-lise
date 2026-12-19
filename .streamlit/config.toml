@@ -3,6 +3,7 @@
 address = "127.0.0.1"
 maxUploadSize = 2000
 fileWatcherType = "none"
+enableStaticServing = true
 
 [browser]
 # Sem telemetria.

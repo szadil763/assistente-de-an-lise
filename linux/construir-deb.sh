@@ -33,7 +33,7 @@ rm -rf "$OPT/python/lib/python3.12/test" "$OPT/python/lib/python3.12/idlelib"
 
 echo "==> App"
 cp "$RAIZ/app.py" "$RAIZ/VERSION" "$RAIZ/requirements.txt" "$RAIZ/requirements-gpu.txt" "$OPT/app/"
-cp -r "$RAIZ/core" "$RAIZ/modelos" "$RAIZ/.streamlit" "$OPT/app/"
+cp -r "$RAIZ/static" "$RAIZ/core" "$RAIZ/modelos" "$RAIZ/.streamlit" "$OPT/app/"
 find "$OPT/app" -name __pycache__ -prune -exec rm -rf {} +
 
 install -m 0755 "$RAIZ/linux/assistente-de-sessao" "$RAIZ_PKG/usr/bin/$PKG_ID"

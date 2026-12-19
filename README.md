@@ -85,6 +85,8 @@ O app continua rodando **no computador do analista** (áudios e textos nunca sae
 
 O computador precisa estar ligado e com o app aberto.
 
+**Ícone no celular:** com o link aberto no celular, use *Instalar app / Adicionar à tela inicial* (Android, Chrome) ou *Compartilhar > Adicionar à Tela de Início* (iPhone, Safari). O app passa a abrir em tela cheia, como um aplicativo. Ele continua rodando no computador do analista.
+
 ### Alternativa: Wi-Fi de casa ou do consultório
 Abra pelo atalho **"Assistente de Sessão (acesso pelo celular no Wi-Fi)"** (Windows) ou pelo menu *Abrir com acesso pelo celular* / `assistente-de-sessao --rede` (Linux). Na primeira vez será pedida uma **senha** (mínimo 8 caracteres). O terminal mostra o link e o QR code. A conexão **não é criptografada**: use só em rede de confiança.
 

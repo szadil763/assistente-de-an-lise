@@ -49,6 +49,27 @@ h2 { color: #2F6F6B; margin-top: 2.2rem; padding-top: .4rem; border-top: 2px sol
     unsafe_allow_html=True,
 )
 
+def _instalavel_no_celular() -> None:
+    """Liga o manifesto do app (ícone na tela inicial, tela cheia). Roda no navegador."""
+    import streamlit.components.v1 as components
+
+    components.html(
+        """<script>
+const d = window.parent.document;
+const meta = (n, c) => { if (!d.querySelector(`meta[name="${n}"]`)) { const m = d.createElement('meta'); m.name = n; m.content = c; d.head.appendChild(m); } };
+if (!d.querySelector('link[rel="manifest"]')) {
+  const l = d.createElement('link'); l.rel = 'manifest'; l.href = '/app/static/manifest.webmanifest'; d.head.appendChild(l);
+  const a = d.createElement('link'); a.rel = 'apple-touch-icon'; a.href = '/app/static/icone-180.png'; d.head.appendChild(a);
+}
+meta('theme-color', '#2F6F6B'); meta('apple-mobile-web-app-capable', 'yes'); meta('mobile-web-app-capable', 'yes');
+meta('apple-mobile-web-app-title', 'Sessão');
+</script>""",
+        height=0,
+    )
+
+
+_instalavel_no_celular()
+
 PASSOS = ["Quem e quando", "Gravação", "Privacidade", "Anotações", "Documentos"]
 
 
@@ -169,6 +190,11 @@ def _painel_acesso() -> None:
         st.code(est.url, language=None)
         st.image(acesso.qr_svg(est.url), width=170)
         st.caption("Abra no celular com o Tailscale ligado. Só os seus aparelhos conseguem entrar.")
+        st.caption(
+            "**Para ter o ícone na tela inicial:** no Android (Chrome), toque nos três pontinhos e em "
+            "*Instalar app* ou *Adicionar à tela inicial*. No iPhone (Safari), toque em *Compartilhar* e em "
+            "*Adicionar à Tela de Início*."
+        )
     else:
         st.error(est.detalhe or "Não consegui consultar o Tailscale.")
     if st.button("Atualizar", key="atualizar_acesso"):

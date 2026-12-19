@@ -36,6 +36,7 @@ Write-Host "==> Copiando o app"
 Copy-Item "$raiz\app.py", "$raiz\VERSION" "$bundle\app\"
 Copy-Item "$raiz\requirements.txt", "$raiz\requirements-gpu.txt" "$bundle\app\"
 Copy-Item "$raiz\core" "$bundle\app\core" -Recurse
+Copy-Item "$raiz\static" "$bundle\app\static" -Recurse
 Copy-Item "$raiz\modelos" "$bundle\app\modelos" -Recurse
 Copy-Item "$raiz\.streamlit" "$bundle\app\.streamlit" -Recurse
 Get-ChildItem "$bundle\app" -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
