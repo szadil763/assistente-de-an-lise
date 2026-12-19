@@ -5,6 +5,7 @@ Priority: optional
 Architecture: amd64
 Installed-Size: @TAMANHO@
 Depends: libc6 (>= 2.28)
+Recommends: tesseract-ocr, tesseract-ocr-por
 Maintainer: Assistente de Sessão <szadil763@users.noreply.github.com>
 Homepage: https://github.com/szadil763/assistente-de-an-lise
 Description: Transcrição e rascunhos de relatório de sessões, tudo local
@@ -12,4 +13,5 @@ Description: Transcrição e rascunhos de relatório de sessões, tudo local
  relato para supervisão. Tudo roda neste computador, sem enviar dados para a
  internet. O pacote já inclui o Python e as bibliotecas: não precisa de internet
  para instalar. O Ollama (modelo de linguagem) é instalado à parte: o app
- orienta no primeiro uso.
+ orienta no primeiro uso. Para ler PDFs digitalizados (OCR), o pacote
+ recomenda o tesseract-ocr com o idioma português.

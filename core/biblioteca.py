@@ -67,6 +67,7 @@ class Obra:
     n_trechos: int
     modelo_emb: str
     criado_em: float = field(default_factory=time.time)
+    ocr: bool = False  # texto veio de reconhecimento óptico: pode ter erros pontuais
 
 
 @dataclass
@@ -93,7 +94,10 @@ def _em_unidades(texto: str, prefixo: str = "parte", palavras: int = 400) -> lis
     ]
 
 
-def _extrair_pdf(dados: bytes) -> list[tuple[str, str]]:
+def _extrair_pdf(
+    dados: bytes, progresso: Callable[[float, str], None] | None = None
+) -> tuple[list[tuple[str, str]], bool]:
+    """Devolve (páginas, usou_ocr). PDF digitalizado passa por OCR local, se disponível."""
     from pypdf import PdfReader
 
     try:
@@ -105,11 +109,23 @@ def _extrair_pdf(dados: bytes) -> list[tuple[str, str]]:
         raise ErroBiblioteca(f"Não consegui ler este PDF ({e.__class__.__name__}).") from e
     palavras = sum(len(t.split()) for _, t in paginas)
     if paginas and palavras < 30 * max(len(paginas) // 10, 1):
-        raise ErroBiblioteca(
-            "Este PDF parece ser uma digitalização (imagens, sem texto). "
-            "É preciso um PDF com texto selecionável, ou passar o arquivo por um programa de OCR antes."
-        )
-    return paginas
+        from . import ocr
+
+        if not ocr.disponivel():
+            raise ErroBiblioteca(
+                "Este PDF é uma digitalização (só imagens) e o OCR em português não está instalado. "
+                "No Linux, instale com: sudo apt install tesseract-ocr tesseract-ocr-por. "
+                "No Windows, reinstale o Assistente de Sessão (a versão atual já traz o OCR)."
+            )
+        try:
+            bruto = ocr.ocr_pdf(dados, progresso)
+        except ocr.ErroOCR as e:
+            raise ErroBiblioteca(f"Não consegui ler esta digitalização: {e}") from e
+        paginas = [(r, _limpar(t)) for r, t in bruto]
+        if sum(len(t.split()) for _, t in paginas) < 30:
+            raise ErroBiblioteca("Não consegui reconhecer texto nesta digitalização (imagem ruim ou em branco?).")
+        return paginas, True
+    return paginas, False
 
 
 class _TextoHTML(HTMLParser):
@@ -186,11 +202,22 @@ def _extrair_docx(dados: bytes) -> list[tuple[str, str]]:
     return _em_unidades(_limpar("\n".join(p.text for p in doc.paragraphs)))
 
 
+def extrair_com_ocr(
+    nome: str, dados: bytes, progresso: Callable[[float, str], None] | None = None
+) -> tuple[str, list[tuple[str, str]], bool]:
+    """Como `extrair`, mas diz também se foi preciso OCR."""
+    if Path(nome).suffix.lower() == ".pdf":
+        paginas, usou = _extrair_pdf(dados, progresso)
+        return "pdf", paginas, usou
+    tipo, un = extrair(nome, dados)
+    return tipo, un, False
+
+
 def extrair(nome: str, dados: bytes) -> tuple[str, list[tuple[str, str]]]:
     """Devolve (tipo, [(rótulo, texto), ...])."""
     ext = Path(nome).suffix.lower().lstrip(".")
     if ext == "pdf":
-        return "pdf", _extrair_pdf(dados)
+        return "pdf", _extrair_pdf(dados)[0]
     if ext == "epub":
         return "epub", _extrair_epub(dados)
     if ext == "docx":
@@ -243,7 +270,9 @@ def indexar(
 ) -> Obra:
     if progresso:
         progresso(0.0, "Lendo o arquivo…")
-    tipo, unidades = extrair(nome_arquivo, dados)
+    tipo, unidades, usou_ocr = extrair_com_ocr(
+        nome_arquivo, dados, lambda p, t: progresso(p, t) if progresso else None
+    )
     trechos = fatiar(unidades)
     if not trechos:
         raise ErroBiblioteca("Não encontrei texto neste arquivo.")
@@ -266,6 +295,7 @@ def indexar(
         unidades=[r for r, _ in unidades],
         n_trechos=len(trechos),
         modelo_emb=modelo_emb,
+        ocr=usou_ocr,
     )
     pasta = pasta_biblioteca() / obra_id
     pasta.mkdir(parents=True)

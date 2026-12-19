@@ -45,6 +45,18 @@ Copy-Item "$raiz\windows\iniciar.bat" "$bundle\iniciar.bat"
 Copy-Item "$raiz\windows\iniciar-celular.bat" "$bundle\iniciar-celular.bat"
 Copy-Item "$raiz\windows\instalar-ollama.ps1" "$bundle\instalar-ollama.ps1"
 
+Write-Host "==> Tesseract (OCR) com português"
+choco install tesseract -y --no-progress
+$tess = "C:\Program Files\Tesseract-OCR"
+if (-not (Test-Path "$tess\tesseract.exe")) { throw "Tesseract não foi instalado em $tess" }
+Copy-Item $tess "$bundle\tesseract" -Recurse
+Invoke-WebRequest "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/por.traineddata" -OutFile "$bundle\tesseract\tessdata\por.traineddata"
+if ((Get-Item "$bundle\tesseract\tessdata\por.traineddata").Length -lt 500000) { throw "por.traineddata inválido" }
+$env:TESSDATA_PREFIX = "$bundle\tesseract\tessdata"
+$langs = & "$bundle\tesseract\tesseract.exe" --list-langs
+Write-Host $langs
+if (($langs -notmatch "por") -or ($langs -notmatch "osd")) { throw "Faltam idiomas no Tesseract (precisa por e osd)" }
+
 Write-Host "==> Gerando o ícone"
 & $py "$raiz\windows\gerar_icone.py" "$bundle\icone.ico"
 Checar "icone"

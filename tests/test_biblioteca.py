@@ -142,7 +142,10 @@ def test_pdf_acentos_e_parenteses():
     assert "mãe" in un[0][1] and "ação" in un[0][1]
 
 
-def test_pdf_escaneado_sem_texto_da_erro_claro():
+def test_pdf_escaneado_sem_texto_da_erro_claro(monkeypatch):
+    from core import ocr
+
+    monkeypatch.setattr(ocr, "disponivel", lambda: False)
     with pytest.raises(biblioteca.ErroBiblioteca, match="digitalização"):
         biblioteca.extrair("scan.pdf", pdf_simples([""] * 12))
 

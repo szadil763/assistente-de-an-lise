@@ -108,6 +108,10 @@ Na seção **Documentos** marque *Laudo* e diga para que serve e para quem. O mo
 
 O app consulta a página pública de releases do GitHub (no máximo a cada 6 horas) e, se houver versão mais nova, mostra um aviso com o botão de download. Nenhum dado do analista ou de pacientes é enviado. Dá para desligar em *Ajustes > Avisar quando houver versão nova*. A atualização continua manual: baixar e instalar por cima.
 
+## 🔎 PDFs digitalizados (OCR automático)
+
+Se uma obra for um PDF só de imagens (escaneado), o app faz o reconhecimento do texto sozinho, em português, no próprio computador (pode levar alguns minutos por obra). A obra aparece marcada como *lida por OCR*: o reconhecimento pode ter erros pontuais, então **confira as citações** antes de usar. No Windows o OCR já vem no instalador; no Linux o `.deb` recomenda o `tesseract-ocr` e o `tesseract-ocr-por` (se faltar: `sudo apt install tesseract-ocr tesseract-ocr-por`).
+
 ## Os modelos de relatório
 
 Ficam na pasta `modelos/` dentro da pasta do app e são arquivos de texto (no Windows: `%LOCALAPPDATA%\Programs\AssistenteDeSessao\app\modelos`). Para adaptar ao seu formato, edite `prontuario.md` e `supervisao.md` (o texto entre colchetes é instrução para o modelo). `_instrucoes_gerais.md` guarda as regras fixas: não inventar, não diagnosticar, marcar o que não consta, citar com tempo.

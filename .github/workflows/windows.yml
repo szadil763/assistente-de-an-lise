@@ -72,6 +72,7 @@ jobs:
           sudo apt-get install -y ./build/saida/*.deb
           test -x /usr/bin/assistente-de-sessao
           test -f /usr/share/applications/assistente-de-sessao.desktop
+          /opt/assistente-de-sessao/python/bin/python3 -c "import sys; sys.path.insert(0,'/opt/assistente-de-sessao/app'); import pypdfium2; from core import ocr; assert ocr.disponivel(), 'OCR indisponivel'; print('ocr ok')"
           STREAMLIT_SERVER_HEADLESS=true assistente-de-sessao > /tmp/app.log 2>&1 &
           for i in $(seq 1 45); do
             sleep 2

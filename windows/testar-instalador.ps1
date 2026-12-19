@@ -16,6 +16,11 @@ Write-Host "Conferindo as bibliotecas no Python embutido"
 & "$app\python\python.exe" -c "import streamlit, faster_whisper, ctranslate2, docx, requests; print('imports ok')"
 if ($LASTEXITCODE -ne 0) { throw "Falha ao importar bibliotecas" }
 
+Write-Host "Conferindo o OCR instalado"
+Remove-Item Env:TESSDATA_PREFIX -ErrorAction SilentlyContinue
+& "$app\python\python.exe" -c "import sys; sys.path.insert(0, r'$app\app'); from core import ocr; assert ocr.disponivel(), 'OCR indisponivel'; print('ocr ok:', ocr.localizar_tesseract())"
+if ($LASTEXITCODE -ne 0) { throw "OCR não está disponível no app instalado" }
+
 Write-Host "Abrindo o app"
 $env:STREAMLIT_SERVER_HEADLESS = "true"
 $proc = Start-Process cmd.exe -ArgumentList "/c", "`"$app\iniciar.bat`"" -PassThru -WindowStyle Hidden

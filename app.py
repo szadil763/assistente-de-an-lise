@@ -530,7 +530,8 @@ def _painel_biblioteca() -> None:
 
     for o in obras_:
         a_, b_ = st.columns([6, 1])
-        aviso_ = "" if o.modelo_emb == modelo_busca else f" ⚠️ indexada com outro modelo ({o.modelo_emb}); remova e adicione de novo"
+        aviso_ = " · 🔎 lida por OCR (confira as citações)" if o.ocr else ""
+        aviso_ += "" if o.modelo_emb == modelo_busca else f" ⚠️ indexada com outro modelo ({o.modelo_emb}); remova e adicione de novo"
         a_.markdown(
             f"**{o.autor or 'autor não informado'}** — {o.titulo} · lente: {o.lente or '—'} · {o.n_trechos} trechos{aviso_}"
         )
