@@ -53,9 +53,9 @@ Copy-Item $tess "$bundle\tesseract" -Recurse
 Invoke-WebRequest "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/por.traineddata" -OutFile "$bundle\tesseract\tessdata\por.traineddata"
 if ((Get-Item "$bundle\tesseract\tessdata\por.traineddata").Length -lt 500000) { throw "por.traineddata inválido" }
 $env:TESSDATA_PREFIX = "$bundle\tesseract\tessdata"
-$langs = & "$bundle\tesseract\tesseract.exe" --list-langs
+$langs = (& "$bundle\tesseract\tesseract.exe" --list-langs) -join " "
 Write-Host $langs
-if (($langs -notmatch "por") -or ($langs -notmatch "osd")) { throw "Faltam idiomas no Tesseract (precisa por e osd)" }
+if (($langs -notmatch "\bpor\b") -or ($langs -notmatch "\bosd\b")) { throw "Faltam idiomas no Tesseract (precisa por e osd)" }
 
 Write-Host "==> Gerando o ícone"
 & $py "$raiz\windows\gerar_icone.py" "$bundle\icone.ico"
