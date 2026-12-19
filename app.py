@@ -70,21 +70,10 @@ meta('apple-mobile-web-app-title', 'Sessão');
 
 _instalavel_no_celular()
 
-PASSOS = ["Quem e quando", "Gravação", "Privacidade", "Anotações", "Documentos"]
-
-
 def _passo(titulo: str, dica: str) -> None:
     st.header(titulo)
     st.caption(dica)
 
-
-def _faixa_de_passos(feitos: list[bool]) -> str:
-    chips = []
-    for i, (nome, ok) in enumerate(zip(PASSOS, feitos), 1):
-        extra = " opcional" if nome == "Anotações" else ""
-        marca = "✓" if ok else str(i)
-        chips.append(f'<span class="passo{" ok" if ok else ""}{extra}">{marca} · {nome}</span>')
-    return '<div class="passos">' + "".join(chips) + "</div>"
 
 @st.cache_resource
 def _limite_tentativas() -> acesso.LimiteTentativas:
@@ -237,8 +226,11 @@ def _painel_acesso() -> None:
         st.rerun()
 
 
+topo = st.container()
+abas = st.tabs(["1 · Sessão", "2 · Áudio", "3 · Privacidade", "4 · Notas", "5 · Obras", "6 · Documentos", "7 · Memória", "⚙️ Ajustes"])
+
 # ───────────────────────────── Barra lateral ─────────────────────────────
-with st.sidebar:
+with abas[7]:
     st.header("Ajustes")
     st.caption("Normalmente você não precisa mexer aqui.")
     gpu = _gpu_disponivel()
@@ -301,427 +293,427 @@ with st.sidebar:
     with st.expander("📱 Acesso pelo celular"):
         _painel_acesso()
 
-# ───────────────────────────── Cabeçalho ─────────────────────────────
-st.title("🗂️ Assistente de Sessão")
-st.caption("Do áudio da consulta ao rascunho dos seus documentos, em poucos passos. Tudo neste computador.")
-_faixa = st.empty()
+with topo:
+    # ───────────────────────────── Cabeçalho ─────────────────────────────
+    st.title("🗂️ Assistente de Sessão")
+    st.caption("Do áudio da consulta ao rascunho dos seus documentos, em poucos passos. Tudo neste computador.")
 
 
-@st.cache_data(ttl=6 * 3600, show_spinner=False)
-def _ultima_versao() -> str:
-    return versao.versao_publicada()
+    @st.cache_data(ttl=6 * 3600, show_spinner=False)
+    def _ultima_versao() -> str:
+        return versao.versao_publicada()
 
 
-if avisar_versao:
-    _nova = _ultima_versao()
-    if _nova and versao.e_mais_nova(_nova, versao.versao_instalada()):
-        with st.container(border=True):
-            st.markdown(f"🆕 **Há uma versão nova do app: {_nova}** (você usa a {versao.versao_instalada()}).")
-            st.caption("Baixe e instale por cima; seus dados continuam guardados.")
-            st.link_button("Baixar a versão nova", versao.link_instalador())
-st.info(
-    "**Privado:** o áudio, o texto e os rascunhos **não saem deste computador**. "
-    "Os rascunhos são um apoio: **você revisa e assina**. Depois de conferir, apague o áudio original.",
-    icon="🔒",
-)
-
-
-def _preparo() -> bool:
-    """Mostra o que falta instalar, em linguagem simples. Devolve True se está tudo pronto."""
-    if ollama_fora:
-        with st.container(border=True):
-            st.subheader("Falta um programa: o Ollama")
-            st.write("Ele é quem escreve os rascunhos, dentro do seu computador. Instale uma única vez.")
-            if sys.platform.startswith("linux"):
-                st.write("1. Abra o **Terminal** e cole o comando abaixo (digite a senha do computador quando pedir):")
-                st.code("curl -fsSL https://ollama.com/install.sh | sh", language="bash")
-                st.write("2. Volte aqui e clique em **Verificar de novo**.")
-            else:
-                st.write("1. Clique no botão abaixo, baixe e instale (é só ir clicando em *Avançar*).")
-                st.link_button("Baixar o Ollama", "https://ollama.com/download")
-                st.write("2. Abra o Ollama (aparece um ícone perto do relógio) e clique em **Verificar de novo**.")
-            st.button("Verificar de novo", type="primary")
-        return False
-    if not modelos_chat:
-        with st.container(border=True):
-            st.subheader("Falta baixar o modelo de escrita")
-            st.write(
-                f"São cerca de 5 GB, só uma vez, e precisa de internet. Pode demorar; deixe esta janela aberta."
-            )
-            if st.button("Baixar o modelo de escrita", type="primary"):
-                _baixar_modelo(llm.MODELO_RECOMENDADO, url_ollama)
-        return False
-    return True
-
-
-_pronto = _preparo()
-
-# ───────────────────────────── 1. Dados da sessão ─────────────────────────────
-_passo("1. Quem e quando", "Use um código no lugar do nome (ex.: P-014). Assim o nome nunca fica gravado.")
-c1, c2, c3, c4 = st.columns(4)
-codigo = c1.text_input("Código do " + termo, placeholder="Ex.: P-014 (não use o nome)")
-sessao_num = c2.text_input("Sessão nº")
-data_sessao = c3.date_input("Data", value=date.today(), format="DD/MM/YYYY")
-duracao = c4.text_input("Duração", key="duracao", placeholder="preenche após transcrever")
-
-data_iso = data_sessao.strftime("%Y-%m-%d")
-sessoes_anteriores = pacientes.anteriores(codigo, data_iso) if codigo.strip() else []
-usar_historico = False
-if sessoes_anteriores:
-    with st.expander(f"🧠 Memória deste {termo}: {len(sessoes_anteriores)} sessão(ões) anterior(es)"):
-        st.text(pacientes.formatar_historico(sessoes_anteriores))
-    usar_historico = st.checkbox(
-        "Usar esse histórico nos rascunhos (continuidade entre sessões)",
-        value=True,
-        help="Os resumos salvos entram no pedido ao modelo local, só como contexto.",
+    if avisar_versao:
+        _nova = _ultima_versao()
+        if _nova and versao.e_mais_nova(_nova, versao.versao_instalada()):
+            with st.container(border=True):
+                st.markdown(f"🆕 **Há uma versão nova do app: {_nova}** (você usa a {versao.versao_instalada()}).")
+                st.caption("Baixe e instale por cima; seus dados continuam guardados.")
+                st.link_button("Baixar a versão nova", versao.link_instalador())
+    st.info(
+        "**Privado:** o áudio, o texto e os rascunhos **não saem deste computador**. "
+        "Os rascunhos são um apoio: **você revisa e assina**. Depois de conferir, apague o áudio original.",
+        icon="🔒",
     )
 
-# ───────────────────────────── 2. Áudio ─────────────────────────────
-_passo("2. Gravação da sessão", "Escolha o arquivo de áudio. A transcrição leva alguns minutos; você pode corrigir o texto depois.")
 
-def _transcrever_arquivo(caminho: str, apagar_depois: bool) -> None:
-    try:
-        barra = st.progress(0.0, text="Carregando o modelo (na primeira vez, baixa da internet)…")
-        trechos = transcrever(
-            caminho,
-            tamanho_modelo=modelo_whisper,
-            dispositivo=dispositivo,
-            vocabulario=vocabulario,
-            progresso=lambda p: barra.progress(p, text=f"Transcrevendo… {int(p * 100)}%"),
-        )
-        st.session_state["transcricao"] = trechos_para_texto(trechos)
-        st.session_state["duracao"] = formatar_tempo(trechos[-1].fim) if trechos else ""
-        st.session_state.pop("transcricao_anon", None)
-        st.session_state.pop("relatorio_anon", None)
-        barra.empty()
-        st.success("Transcrição pronta. Confira e corrija abaixo.")
-    except Exception as e:  # noqa: BLE001 - mostramos o erro ao usuário
-        st.error(f"Não consegui transcrever: {e}")
-        return
-    finally:
-        if apagar_depois:
-            try:
-                os.remove(caminho)
-            except OSError:
-                pass
-
-
-recebidas = gravacoes.listar()
-if recebidas:
-    with st.container(border=True):
-        st.markdown("📱 **Gravações recebidas do celular**")
-        escolhida = st.selectbox("Escolha a gravação", recebidas, format_func=lambda g: g.rotulo)
-        apagar_apos = st.checkbox("Apagar a gravação do computador depois de transcrever", value=True)
-        r1, r2 = st.columns(2)
-        if r1.button("Transcrever esta gravação", type="primary"):
-            _transcrever_arquivo(str(escolhida.caminho), apagar_apos)
-        if r2.button("Apagar esta gravação"):
-            gravacoes.apagar(escolhida.caminho)
-            st.rerun()
-
-arquivo = st.file_uploader("Ou escolha um arquivo de áudio do computador", type=TIPOS_AUDIO)
-if st.button("Transcrever o arquivo", type="primary", disabled=arquivo is None):
-    sufixo = Path(arquivo.name).suffix or ".audio"
-    with tempfile.NamedTemporaryFile(delete=False, suffix=sufixo) as f:
-        f.write(arquivo.getbuffer())
-        caminho = f.name
-    _transcrever_arquivo(caminho, True)  # a cópia temporária é apagada sempre
-
-st.text_area(
-    "Transcrição (editável; os tempos entre colchetes servem para citar trechos)",
-    key="transcricao",
-    height=300,
-    placeholder="A transcrição aparece aqui. Você também pode colar um texto.",
-)
-
-# ───────────────────────────── 3. Anonimização ─────────────────────────────
-_passo("3. Proteger as identidades", "Escreva os nomes que aparecem na conversa. O app troca por etiquetas como [PACIENTE]. Leia o resultado antes de seguir.")
-a1, a2 = st.columns(2)
-nomes_paciente = a1.text_area(
-    f"Nome e apelidos do {termo} (um por linha)",
-    height=110,
-    help=f"Viram [{termo.upper()}].",
-)
-outros_nomes = a2.text_area(
-    "Outras pessoas, lugares e instituições (um por linha)",
-    height=110,
-    placeholder="Carlos = marido\nColégio São José = escola\nAna",
-    help="Use 'Nome = rótulo' para um rótulo legível. Sem rótulo, vira [NOME A], [NOME B]…",
-)
-if st.button("Aplicar anonimização"):
-    resultado = anonymize.anonimizar(
-        st.session_state.get("transcricao", ""),
-        nomes_paciente=anonymize.linhas(nomes_paciente),
-        outros_nomes=anonymize.linhas(outros_nomes),
-        termo_paciente=termo,
-    )
-    st.session_state["transcricao_anon"] = resultado.texto
-    st.session_state["relatorio_anon"] = resultado.contagem
-
-if st.session_state.get("relatorio_anon") is not None:
-    contagem = st.session_state["relatorio_anon"]
-    if contagem:
-        st.caption("Substituições: " + " · ".join(f"{k}: {v}" for k, v in sorted(contagem.items())))
-    else:
-        st.caption("Nenhuma substituição feita.")
-    st.warning(
-        "A anonimização automática não pega tudo (apelidos, diminutivos, referências indiretas). "
-        "Leia o texto abaixo antes de gerar os rascunhos.",
-        icon="⚠️",
-    )
-    st.text_area("Transcrição anonimizada (editável)", key="transcricao_anon", height=260)
-
-# ───────────────────────────── 4. Notas ─────────────────────────────
-_passo("4. Suas anotações (opcional)", "O que você percebeu na sessão. As suas anotações valem mais do que a transcrição.")
-notas = st.text_area(
-    "Impressões, associações, o que chamou sua atenção (têm prioridade sobre a transcrição)",
-    height=140,
-)
-
-fonte = st.session_state.get("transcricao_anon") or st.session_state.get("transcricao", "")
-
-# ───────────────────────────── 5. Sugestões das obras ─────────────────────────────
-_passo("5. Ideias das suas obras (opcional)", "O app procura, nos livros que você cadastrou, trechos que conversam com a sessão.")
-st.caption("As citações vêm **copiadas do livro** (nunca escritas pela IA) e você decide quais entram no documento.")
-
-
-def _painel_biblioteca() -> None:
-    obras_ = biblioteca.listar_obras()
-    st.caption(
-        f"Os livros ficam só neste computador, em: `{biblioteca.pasta_biblioteca()}`. "
-        "Use apenas obras que você possui legitimamente."
-    )
-    if modelos_disponiveis and not llm.tem_modelo(modelo_busca, modelos_disponiveis):
-        st.info(f"Falta baixar o modelo de busca ({modelo_busca}, cerca de 1,2 GB). É só uma vez.")
-        if st.button("Baixar o modelo de busca", type="primary"):
-            _baixar_modelo(modelo_busca, url_ollama)
-        return
-
-    n = st.session_state.get("upl_n", 0)
-    arquivos = st.file_uploader(
-        "Adicionar obras (PDF com texto, EPUB, Word ou texto)",
-        type=biblioteca.EXTENSOES,
-        accept_multiple_files=True,
-        key=f"upl_{n}",
-    )
-    dados_obras = []
-    for k, arq in enumerate(arquivos or []):
-        c1_, c2_, c3_ = st.columns([3, 2, 2])
-        titulo_ = c1_.text_input("Título", Path(arq.name).stem, key=f"tit_{n}_{k}")
-        autor_ = c2_.text_input("Autor", key=f"aut_{n}_{k}")
-        lente_ = c3_.text_input("Lente (escola/autor)", key=f"len_{n}_{k}", help="Ex.: Winnicott, Lacan, Klein. Serve para filtrar.")
-        dados_obras.append((arq, titulo_, autor_, lente_))
-    if dados_obras and st.button("Adicionar à biblioteca", type="primary"):
-        for arq, titulo_, autor_, lente_ in dados_obras:
-            barra_ = st.progress(0.0, text=f"{arq.name}…")
-            try:
-                biblioteca.indexar(
-                    arq.name, arq.getvalue(), titulo_, autor_, lente_ or autor_, modelo_busca, url_ollama,
-                    progresso=lambda p, t, b=barra_: b.progress(p, text=t),
+    def _preparo() -> bool:
+        """Mostra o que falta instalar, em linguagem simples. Devolve True se está tudo pronto."""
+        if ollama_fora:
+            with st.container(border=True):
+                st.subheader("Falta um programa: o Ollama")
+                st.write("Ele é quem escreve os rascunhos, dentro do seu computador. Instale uma única vez.")
+                if sys.platform.startswith("linux"):
+                    st.write("1. Abra o **Terminal** e cole o comando abaixo (digite a senha do computador quando pedir):")
+                    st.code("curl -fsSL https://ollama.com/install.sh | sh", language="bash")
+                    st.write("2. Volte aqui e clique em **Verificar de novo**.")
+                else:
+                    st.write("1. Clique no botão abaixo, baixe e instale (é só ir clicando em *Avançar*).")
+                    st.link_button("Baixar o Ollama", "https://ollama.com/download")
+                    st.write("2. Abra o Ollama (aparece um ícone perto do relógio) e clique em **Verificar de novo**.")
+                st.button("Verificar de novo", type="primary")
+            return False
+        if not modelos_chat:
+            with st.container(border=True):
+                st.subheader("Falta baixar o modelo de escrita")
+                st.write(
+                    f"São cerca de 5 GB, só uma vez, e precisa de internet. Pode demorar; deixe esta janela aberta."
                 )
-                barra_.empty()
-            except (biblioteca.ErroBiblioteca, llm.ErroModelo, llm.ErroPrivacidade) as e:
-                barra_.empty()
-                st.error(f"{arq.name}: {e}")
-                break
+                if st.button("Baixar o modelo de escrita", type="primary"):
+                    _baixar_modelo(llm.MODELO_RECOMENDADO, url_ollama)
+            return False
+        return True
+
+
+    _pronto = _preparo()
+
+
+with abas[0]:
+    # ───────────────────────────── 1. Dados da sessão ─────────────────────────────
+    _passo("1. Quem e quando", "Use um código no lugar do nome (ex.: P-014). Assim o nome nunca fica gravado.")
+    c1, c2, c3, c4 = st.columns(4)
+    codigo = c1.text_input("Código do " + termo, placeholder="Ex.: P-014 (não use o nome)")
+    sessao_num = c2.text_input("Sessão nº")
+    data_sessao = c3.date_input("Data", value=date.today(), format="DD/MM/YYYY")
+    duracao = c4.text_input("Duração", key="duracao", placeholder="preenche após transcrever")
+
+    data_iso = data_sessao.strftime("%Y-%m-%d")
+    sessoes_anteriores = pacientes.anteriores(codigo, data_iso) if codigo.strip() else []
+    usar_historico = False
+    if sessoes_anteriores:
+        with st.expander(f"🧠 Memória deste {termo}: {len(sessoes_anteriores)} sessão(ões) anterior(es)"):
+            st.text(pacientes.formatar_historico(sessoes_anteriores))
+        usar_historico = st.checkbox(
+            "Usar esse histórico nos rascunhos (continuidade entre sessões)",
+            value=True,
+            help="Os resumos salvos entram no pedido ao modelo local, só como contexto.",
+        )
+
+
+with abas[1]:
+    # ───────────────────────────── 2. Áudio ─────────────────────────────
+    _passo("2. Gravação da sessão", "Escolha o arquivo de áudio. A transcrição leva alguns minutos; você pode corrigir o texto depois.")
+
+    def _transcrever_arquivo(caminho: str, apagar_depois: bool) -> None:
+        try:
+            barra = st.progress(0.0, text="Carregando o modelo (na primeira vez, baixa da internet)…")
+            trechos = transcrever(
+                caminho,
+                tamanho_modelo=modelo_whisper,
+                dispositivo=dispositivo,
+                vocabulario=vocabulario,
+                progresso=lambda p: barra.progress(p, text=f"Transcrevendo… {int(p * 100)}%"),
+            )
+            st.session_state["transcricao"] = trechos_para_texto(trechos)
+            st.session_state["duracao"] = formatar_tempo(trechos[-1].fim) if trechos else ""
+            st.session_state.pop("transcricao_anon", None)
+            st.session_state.pop("relatorio_anon", None)
+            barra.empty()
+            st.success("Transcrição pronta. Confira e corrija abaixo.")
+        except Exception as e:  # noqa: BLE001 - mostramos o erro ao usuário
+            st.error(f"Não consegui transcrever: {e}")
+            return
+        finally:
+            if apagar_depois:
+                try:
+                    os.remove(caminho)
+                except OSError:
+                    pass
+
+
+    recebidas = gravacoes.listar()
+    if recebidas:
+        with st.container(border=True):
+            st.markdown("📱 **Gravações recebidas do celular**")
+            escolhida = st.selectbox("Escolha a gravação", recebidas, format_func=lambda g: g.rotulo)
+            apagar_apos = st.checkbox("Apagar a gravação do computador depois de transcrever", value=True)
+            r1, r2 = st.columns(2)
+            if r1.button("Transcrever esta gravação", type="primary"):
+                _transcrever_arquivo(str(escolhida.caminho), apagar_apos)
+            if r2.button("Apagar esta gravação"):
+                gravacoes.apagar(escolhida.caminho)
+                st.rerun()
+
+    arquivo = st.file_uploader("Ou escolha um arquivo de áudio do computador", type=TIPOS_AUDIO)
+    if st.button("Transcrever o arquivo", type="primary", disabled=arquivo is None):
+        sufixo = Path(arquivo.name).suffix or ".audio"
+        with tempfile.NamedTemporaryFile(delete=False, suffix=sufixo) as f:
+            f.write(arquivo.getbuffer())
+            caminho = f.name
+        _transcrever_arquivo(caminho, True)  # a cópia temporária é apagada sempre
+
+    st.text_area(
+        "Transcrição (editável; os tempos entre colchetes servem para citar trechos)",
+        key="transcricao",
+        height=300,
+        placeholder="A transcrição aparece aqui. Você também pode colar um texto.",
+    )
+
+
+with abas[2]:
+    # ───────────────────────────── 3. Anonimização ─────────────────────────────
+    _passo("3. Proteger as identidades", "Escreva os nomes que aparecem na conversa. O app troca por etiquetas como [PACIENTE]. Leia o resultado antes de seguir.")
+    a1, a2 = st.columns(2)
+    nomes_paciente = a1.text_area(
+        f"Nome e apelidos do {termo} (um por linha)",
+        height=110,
+        help=f"Viram [{termo.upper()}].",
+    )
+    outros_nomes = a2.text_area(
+        "Outras pessoas, lugares e instituições (um por linha)",
+        height=110,
+        placeholder="Carlos = marido\nColégio São José = escola\nAna",
+        help="Use 'Nome = rótulo' para um rótulo legível. Sem rótulo, vira [NOME A], [NOME B]…",
+    )
+    if st.button("Aplicar anonimização"):
+        resultado = anonymize.anonimizar(
+            st.session_state.get("transcricao", ""),
+            nomes_paciente=anonymize.linhas(nomes_paciente),
+            outros_nomes=anonymize.linhas(outros_nomes),
+            termo_paciente=termo,
+        )
+        st.session_state["transcricao_anon"] = resultado.texto
+        st.session_state["relatorio_anon"] = resultado.contagem
+
+    if st.session_state.get("relatorio_anon") is not None:
+        contagem = st.session_state["relatorio_anon"]
+        if contagem:
+            st.caption("Substituições: " + " · ".join(f"{k}: {v}" for k, v in sorted(contagem.items())))
         else:
-            st.session_state["upl_n"] = n + 1
-            st.rerun()
-
-    for o in obras_:
-        a_, b_ = st.columns([6, 1])
-        aviso_ = " · 🔎 lida por OCR (confira as citações)" if o.ocr else ""
-        aviso_ += "" if o.modelo_emb == modelo_busca else f" ⚠️ indexada com outro modelo ({o.modelo_emb}); remova e adicione de novo"
-        a_.markdown(
-            f"**{o.autor or 'autor não informado'}** — {o.titulo} · lente: {o.lente or '—'} · {o.n_trechos} trechos{aviso_}"
+            st.caption("Nenhuma substituição feita.")
+        st.warning(
+            "A anonimização automática não pega tudo (apelidos, diminutivos, referências indiretas). "
+            "Leia o texto abaixo antes de gerar os rascunhos.",
+            icon="⚠️",
         )
-        if b_.button("Remover", key=f"rm_{o.id}"):
-            biblioteca.remover_obra(o.id)
-            st.rerun()
+        st.text_area("Transcrição anonimizada (editável)", key="transcricao_anon", height=260)
 
 
-with st.expander("📚 Biblioteca de obras", expanded=not biblioteca.listar_obras()):
-    _painel_biblioteca()
+with abas[3]:
+    # ───────────────────────────── 4. Notas ─────────────────────────────
+    _passo("4. Suas anotações (opcional)", "O que você percebeu na sessão. As suas anotações valem mais do que a transcrição.")
+    notas = st.text_area(
+        "Impressões, associações, o que chamou sua atenção (têm prioridade sobre a transcrição)",
+        height=140,
+    )
 
-obras = biblioteca.listar_obras()
-lentes_disp = sorted({o.lente for o in obras if o.lente})
-lentes_sel = (
-    st.multiselect("Lentes a considerar nesta sessão", lentes_disp, default=lentes_disp) if lentes_disp else []
-)
-s1, s2 = st.columns(2)
-n_sug = s1.slider("Quantas sugestões", 3, 12, 6)
-rigor = s2.slider(
-    "Rigor da busca", 0.20, 0.70, 0.40, 0.05,
-    help="Mais alto = menos sugestões, mais parecidas com a sessão.",
-)
-if st.button("Buscar sugestões nas obras", disabled=not (fonte.strip() and obras)):
-    indice = biblioteca.carregar_indice(modelo_busca, set(lentes_sel) or None)
-    if indice is None:
-        st.error(f"Nenhuma obra (nas lentes escolhidas) foi indexada com o modelo de busca '{modelo_busca}'.")
-    else:
-        barra_s = st.progress(0.0, text="Procurando nas obras…")
-        try:
-            achadas = sugestoes.sugerir(
-                fonte, indice, modelo_busca, modelo_llm, url_ollama,
-                max_sugestoes=n_sug, minimo=rigor,
-                avisar=lambda p, t: barra_s.progress(min(p, 1.0), text=t),
-            )
-            for k_ in [k_ for k_ in st.session_state if str(k_).startswith("sug_ok_")]:
-                del st.session_state[k_]
-            st.session_state["sugestoes"] = achadas
-        except (llm.ErroModelo, llm.ErroPrivacidade) as e:
-            st.error(str(e))
-        barra_s.empty()
+    fonte = st.session_state.get("transcricao_anon") or st.session_state.get("transcricao", "")
 
-lista_sug = st.session_state.get("sugestoes")
-if lista_sug is not None:
-    if not lista_sug:
-        st.info("Nenhuma sugestão passou no filtro. Tente baixar o rigor ou incluir mais lentes.")
-    else:
+
+with abas[4]:
+    # ───────────────────────────── 5. Sugestões das obras ─────────────────────────────
+    _passo("5. Ideias das suas obras (opcional)", "O app procura, nos livros que você cadastrou, trechos que conversam com a sessão.")
+    st.caption("As citações vêm **copiadas do livro** (nunca escritas pela IA) e você decide quais entram no documento.")
+
+
+    def _painel_biblioteca() -> None:
+        obras_ = biblioteca.listar_obras()
         st.caption(
-            "Marque as que quer levar para o relato de supervisão. "
-            "A página indicada é a do arquivo e pode diferir da numeração impressa no livro."
+            f"Os livros ficam só neste computador, em: `{biblioteca.pasta_biblioteca()}`. "
+            "Use apenas obras que você possui legitimamente."
         )
-    for i_, s_ in enumerate(lista_sug):
-        with st.container(border=True):
-            titulo_s = f"**{s_.citacao()}**" + (f" · lente: {s_.lente}" if s_.lente else "")
-            st.checkbox(titulo_s + (f" · sessão [{s_.tempo}]" if s_.tempo else ""), key=f"sug_ok_{i_}")
-            st.markdown(f"**Hipótese de leitura:** {s_.nota}")
-            if s_.pergunta:
-                st.markdown(f"**Para pensar:** {s_.pergunta}")
-            with st.expander("Ver os trechos"):
-                st.caption("Da sessão")
-                st.write(s_.trecho_sessao)
-                st.caption("Da obra (cópia literal)")
-                st.write(f"“{s_.trecho_obra}”")
-aceitas = [s_ for i_, s_ in enumerate(lista_sug or []) if st.session_state.get(f"sug_ok_{i_}")]
+        if modelos_disponiveis and not llm.tem_modelo(modelo_busca, modelos_disponiveis):
+            st.info(f"Falta baixar o modelo de busca ({modelo_busca}, cerca de 1,2 GB). É só uma vez.")
+            if st.button("Baixar o modelo de busca", type="primary"):
+                _baixar_modelo(modelo_busca, url_ollama)
+            return
 
-# ───────────────────────────── 6. Rascunhos ─────────────────────────────
-_passo("6. Documentos", "Escolha o que quer gerar. Cada um vira um rascunho que você edita e baixa em Word.")
-escolhidos = st.multiselect(
-    "Documentos a gerar",
-    options=list(draft.DOCUMENTOS),
-    default=draft.PADRAO,
-    format_func=draft.DOCUMENTOS.get,
-)
-if fonte and not st.session_state.get("transcricao_anon"):
-    st.caption("⚠️ Usando a transcrição SEM anonimização (o modelo roda localmente, mas o rascunho pode conter nomes).")
-if aceitas:
-    st.caption(f"{len(aceitas)} referência(s) aceita(s) vão para o relato de supervisão.")
-
-finalidade = ""
-if "laudo" in escolhidos:
-    finalidade = st.text_input(
-        "Para que serve o laudo e para quem? (aparece no documento)",
-        placeholder="Ex.: Solicitação de escola; ou: Encaminhamento a psiquiatra",
-    )
-if {"evolucao", "laudo"} & set(escolhidos) and not (usar_historico and sessoes_anteriores):
-    st.caption(
-        "💡 A evolução e o laudo ficam bem melhores com sessões anteriores guardadas na memória (veja a seção 7, no fim da página)."
-    )
-
-if st.button("Gerar rascunhos", type="primary", disabled=not (fonte.strip() and escolhidos and _pronto)):
-    meta = draft.Meta(
-        codigo=codigo,
-        sessao=sessao_num,
-        data=data_sessao.strftime("%d/%m/%Y"),
-        duracao=st.session_state.get("duracao", ""),
-        termo=termo,
-        finalidade=finalidade,
-    )
-    for tipo in escolhidos:
-        try:
-            with st.status(f"{draft.DOCUMENTOS[tipo]}…", expanded=True) as status:
-                caixa = st.empty()
-                with caixa.container():
-                    texto = st.write_stream(
-                        draft.gerar_stream(
-                            tipo, fonte, notas, meta, modelo_llm,
-                            url=url_ollama, num_ctx=num_ctx,
-                            avisar=lambda m: status.update(label=m),
-                            referencias=sugestoes.formatar_referencias(aceitas),
-                            historico=pacientes.formatar_historico(sessoes_anteriores) if usar_historico else "",
-                        )
+        n = st.session_state.get("upl_n", 0)
+        arquivos = st.file_uploader(
+            "Adicionar obras (PDF com texto, EPUB, Word ou texto)",
+            type=biblioteca.EXTENSOES,
+            accept_multiple_files=True,
+            key=f"upl_{n}",
+        )
+        dados_obras = []
+        for k, arq in enumerate(arquivos or []):
+            c1_, c2_, c3_ = st.columns([3, 2, 2])
+            titulo_ = c1_.text_input("Título", Path(arq.name).stem, key=f"tit_{n}_{k}")
+            autor_ = c2_.text_input("Autor", key=f"aut_{n}_{k}")
+            lente_ = c3_.text_input("Lente (escola/autor)", key=f"len_{n}_{k}", help="Ex.: Winnicott, Lacan, Klein. Serve para filtrar.")
+            dados_obras.append((arq, titulo_, autor_, lente_))
+        if dados_obras and st.button("Adicionar à biblioteca", type="primary"):
+            for arq, titulo_, autor_, lente_ in dados_obras:
+                barra_ = st.progress(0.0, text=f"{arq.name}…")
+                try:
+                    biblioteca.indexar(
+                        arq.name, arq.getvalue(), titulo_, autor_, lente_ or autor_, modelo_busca, url_ollama,
+                        progresso=lambda p, t, b=barra_: b.progress(p, text=t),
                     )
-                caixa.empty()
-                status.update(label=f"{draft.DOCUMENTOS[tipo]} pronto", state="complete", expanded=False)
-            st.session_state[f"rascunho_{tipo}"] = texto
-        except (llm.ErroModelo, llm.ErroPrivacidade) as e:
-            st.error(str(e))
-            break
+                    barra_.empty()
+                except (biblioteca.ErroBiblioteca, llm.ErroModelo, llm.ErroPrivacidade) as e:
+                    barra_.empty()
+                    st.error(f"{arq.name}: {e}")
+                    break
+            else:
+                st.session_state["upl_n"] = n + 1
+                st.rerun()
 
-for tipo, rotulo in draft.DOCUMENTOS.items():
-    chave = f"rascunho_{tipo}"
-    if chave in st.session_state:
-        st.subheader(rotulo)
-        st.text_area(
-            f"{rotulo} (editável; Markdown simples)", key=chave, height=420
-        )
-        st.download_button(
-            f"Baixar {rotulo.lower()} (Word)",
-            data=markdown_para_docx(st.session_state[chave], incluir_aviso),
-            file_name=_nome_arquivo(tipo, codigo, data_sessao.strftime("%Y-%m-%d")),
-            mime=DOCX_MIME,
-            key=f"baixar_{tipo}",
-        )
+        for o in obras_:
+            a_, b_ = st.columns([6, 1])
+            aviso_ = " · 🔎 lida por OCR (confira as citações)" if o.ocr else ""
+            aviso_ += "" if o.modelo_emb == modelo_busca else f" ⚠️ indexada com outro modelo ({o.modelo_emb}); remova e adicione de novo"
+            a_.markdown(
+                f"**{o.autor or 'autor não informado'}** — {o.titulo} · lente: {o.lente or '—'} · {o.n_trechos} trechos{aviso_}"
+            )
+            if b_.button("Remover", key=f"rm_{o.id}"):
+                biblioteca.remover_obra(o.id)
+                st.rerun()
 
 
-# ───────────────────────────── 7. Memória do paciente ─────────────────────────────
-_passo(f"7. Memória do {termo}", "Guarda um resumo curto de cada sessão, para dar continuidade nas próximas.")
-st.caption(
-    "Guarda só um **resumo curto**, feito a partir do texto anonimizado. Não guarda áudio nem transcrição, "
-    "e você pode apagar quando quiser."
-)
-anon_ok = bool(st.session_state.get("transcricao_anon"))
-if not codigo.strip():
-    st.info(f"Preencha o código do {termo} na seção 1 para usar a memória.")
-else:
-    if not anon_ok:
-        st.warning("Aplique a anonimização (seção 3) antes de salvar na memória.", icon="⚠️")
-    if st.button("Propor resumo da sessão", disabled=not (anon_ok and modelo_llm)):
-        try:
-            with st.spinner("Escrevendo o resumo…"):
-                st.session_state["resumo_memoria"] = pacientes.gerar_resumo(
-                    st.session_state["transcricao_anon"], notas, modelo_llm,
-                    url=url_ollama, num_ctx=num_ctx, termo=termo,
-                )
-        except (llm.ErroModelo, llm.ErroPrivacidade) as e:
-            st.error(str(e))
-    if "resumo_memoria" in st.session_state:
-        st.text_area("Resumo para a memória (revise e edite)", key="resumo_memoria", height=180)
-        if st.button("Salvar na memória", type="primary", disabled=not anon_ok):
+    with st.expander("📚 Biblioteca de obras", expanded=not biblioteca.listar_obras()):
+        _painel_biblioteca()
+
+    obras = biblioteca.listar_obras()
+    lentes_disp = sorted({o.lente for o in obras if o.lente})
+    lentes_sel = (
+        st.multiselect("Lentes a considerar nesta sessão", lentes_disp, default=lentes_disp) if lentes_disp else []
+    )
+    s1, s2 = st.columns(2)
+    n_sug = s1.slider("Quantas sugestões", 3, 12, 6)
+    rigor = s2.slider(
+        "Rigor da busca", 0.20, 0.70, 0.40, 0.05,
+        help="Mais alto = menos sugestões, mais parecidas com a sessão.",
+    )
+    if st.button("Buscar sugestões nas obras", disabled=not (fonte.strip() and obras)):
+        indice = biblioteca.carregar_indice(modelo_busca, set(lentes_sel) or None)
+        if indice is None:
+            st.error(f"Nenhuma obra (nas lentes escolhidas) foi indexada com o modelo de busca '{modelo_busca}'.")
+        else:
+            barra_s = st.progress(0.0, text="Procurando nas obras…")
             try:
-                pacientes.salvar_sessao(codigo, sessao_num, data_iso, st.session_state["resumo_memoria"])
-                st.success("Resumo salvo na memória.")
-            except pacientes.ErroPaciente as e:
+                achadas = sugestoes.sugerir(
+                    fonte, indice, modelo_busca, modelo_llm, url_ollama,
+                    max_sugestoes=n_sug, minimo=rigor,
+                    avisar=lambda p, t: barra_s.progress(min(p, 1.0), text=t),
+                )
+                for k_ in [k_ for k_ in st.session_state if str(k_).startswith("sug_ok_")]:
+                    del st.session_state[k_]
+                st.session_state["sugestoes"] = achadas
+            except (llm.ErroModelo, llm.ErroPrivacidade) as e:
                 st.error(str(e))
+            barra_s.empty()
 
-    todas = pacientes.carregar(codigo)
-    if todas:
-        st.subheader("Sessões guardadas")
-        for sv in reversed(todas):
-            col_a, col_b = st.columns([6, 1])
-            col_a.markdown(f"**Sessão {sv.sessao or 's/n'} · {sv.data[8:]}/{sv.data[5:7]}/{sv.data[:4]}**  \n{sv.resumo}")
-            if col_b.button("Apagar", key=f"ap_{sv.id}"):
-                pacientes.apagar_sessao(codigo, sv.id)
-                st.rerun()
-        with st.expander("Apagar todo o histórico deste " + termo):
-            if st.checkbox("Confirmo que quero apagar tudo", key="conf_apagar_pac") and st.button(
-                "Apagar histórico completo"
-            ):
-                pacientes.apagar_paciente(codigo)
-                st.rerun()
+    lista_sug = st.session_state.get("sugestoes")
+    if lista_sug is not None:
+        if not lista_sug:
+            st.info("Nenhuma sugestão passou no filtro. Tente baixar o rigor ou incluir mais lentes.")
+        else:
+            st.caption(
+                "Marque as que quer levar para o relato de supervisão. "
+                "A página indicada é a do arquivo e pode diferir da numeração impressa no livro."
+            )
+        for i_, s_ in enumerate(lista_sug):
+            with st.container(border=True):
+                titulo_s = f"**{s_.citacao()}**" + (f" · lente: {s_.lente}" if s_.lente else "")
+                st.checkbox(titulo_s + (f" · sessão [{s_.tempo}]" if s_.tempo else ""), key=f"sug_ok_{i_}")
+                st.markdown(f"**Hipótese de leitura:** {s_.nota}")
+                if s_.pergunta:
+                    st.markdown(f"**Para pensar:** {s_.pergunta}")
+                with st.expander("Ver os trechos"):
+                    st.caption("Da sessão")
+                    st.write(s_.trecho_sessao)
+                    st.caption("Da obra (cópia literal)")
+                    st.write(f"“{s_.trecho_obra}”")
+    aceitas = [s_ for i_, s_ in enumerate(lista_sug or []) if st.session_state.get(f"sug_ok_{i_}")]
 
 
-_faixa.markdown(
-    _faixa_de_passos(
-        [
-            bool(codigo.strip()),
-            bool(st.session_state.get("transcricao", "").strip()),
-            bool(st.session_state.get("transcricao_anon")),
-            bool(notas.strip()),
-            any(f"rascunho_{t}" in st.session_state for t in draft.DOCUMENTOS),
-        ]
-    ),
-    unsafe_allow_html=True,
-)
+with abas[5]:
+    # ───────────────────────────── 6. Rascunhos ─────────────────────────────
+    _passo("6. Documentos", "Escolha o que quer gerar. Cada um vira um rascunho que você edita e baixa em Word.")
+    escolhidos = st.multiselect(
+        "Documentos a gerar",
+        options=list(draft.DOCUMENTOS),
+        default=draft.PADRAO,
+        format_func=draft.DOCUMENTOS.get,
+    )
+    if fonte and not st.session_state.get("transcricao_anon"):
+        st.caption("⚠️ Usando a transcrição SEM anonimização (o modelo roda localmente, mas o rascunho pode conter nomes).")
+    if aceitas:
+        st.caption(f"{len(aceitas)} referência(s) aceita(s) vão para o relato de supervisão.")
+
+    finalidade = ""
+    if "laudo" in escolhidos:
+        finalidade = st.text_input(
+            "Para que serve o laudo e para quem? (aparece no documento)",
+            placeholder="Ex.: Solicitação de escola; ou: Encaminhamento a psiquiatra",
+        )
+    if {"evolucao", "laudo"} & set(escolhidos) and not (usar_historico and sessoes_anteriores):
+        st.caption(
+            "💡 A evolução e o laudo ficam bem melhores com sessões anteriores guardadas na memória (veja a seção 7, no fim da página)."
+        )
+
+    if st.button("Gerar rascunhos", type="primary", disabled=not (fonte.strip() and escolhidos and _pronto)):
+        meta = draft.Meta(
+            codigo=codigo,
+            sessao=sessao_num,
+            data=data_sessao.strftime("%d/%m/%Y"),
+            duracao=st.session_state.get("duracao", ""),
+            termo=termo,
+            finalidade=finalidade,
+        )
+        for tipo in escolhidos:
+            try:
+                with st.status(f"{draft.DOCUMENTOS[tipo]}…", expanded=True) as status:
+                    caixa = st.empty()
+                    with caixa.container():
+                        texto = st.write_stream(
+                            draft.gerar_stream(
+                                tipo, fonte, notas, meta, modelo_llm,
+                                url=url_ollama, num_ctx=num_ctx,
+                                avisar=lambda m: status.update(label=m),
+                                referencias=sugestoes.formatar_referencias(aceitas),
+                                historico=pacientes.formatar_historico(sessoes_anteriores) if usar_historico else "",
+                            )
+                        )
+                    caixa.empty()
+                    status.update(label=f"{draft.DOCUMENTOS[tipo]} pronto", state="complete", expanded=False)
+                st.session_state[f"rascunho_{tipo}"] = texto
+            except (llm.ErroModelo, llm.ErroPrivacidade) as e:
+                st.error(str(e))
+                break
+
+    for tipo, rotulo in draft.DOCUMENTOS.items():
+        chave = f"rascunho_{tipo}"
+        if chave in st.session_state:
+            st.subheader(rotulo)
+            st.text_area(
+                f"{rotulo} (editável; Markdown simples)", key=chave, height=420
+            )
+            st.download_button(
+                f"Baixar {rotulo.lower()} (Word)",
+                data=markdown_para_docx(st.session_state[chave], incluir_aviso),
+                file_name=_nome_arquivo(tipo, codigo, data_sessao.strftime("%Y-%m-%d")),
+                mime=DOCX_MIME,
+                key=f"baixar_{tipo}",
+            )
+
+
+
+with abas[6]:
+    # ───────────────────────────── 7. Memória do paciente ─────────────────────────────
+    _passo(f"7. Memória do {termo}", "Guarda um resumo curto de cada sessão, para dar continuidade nas próximas.")
+    st.caption(
+        "Guarda só um **resumo curto**, feito a partir do texto anonimizado. Não guarda áudio nem transcrição, "
+        "e você pode apagar quando quiser."
+    )
+    anon_ok = bool(st.session_state.get("transcricao_anon"))
+    if not codigo.strip():
+        st.info(f"Preencha o código do {termo} na seção 1 para usar a memória.")
+    else:
+        if not anon_ok:
+            st.warning("Aplique a anonimização (seção 3) antes de salvar na memória.", icon="⚠️")
+        if st.button("Propor resumo da sessão", disabled=not (anon_ok and modelo_llm)):
+            try:
+                with st.spinner("Escrevendo o resumo…"):
+                    st.session_state["resumo_memoria"] = pacientes.gerar_resumo(
+                        st.session_state["transcricao_anon"], notas, modelo_llm,
+                        url=url_ollama, num_ctx=num_ctx, termo=termo,
+                    )
+            except (llm.ErroModelo, llm.ErroPrivacidade) as e:
+                st.error(str(e))
+        if "resumo_memoria" in st.session_state:
+            st.text_area("Resumo para a memória (revise e edite)", key="resumo_memoria", height=180)
+            if st.button("Salvar na memória", type="primary", disabled=not anon_ok):
+                try:
+                    pacientes.salvar_sessao(codigo, sessao_num, data_iso, st.session_state["resumo_memoria"])
+                    st.success("Resumo salvo na memória.")
+                except pacientes.ErroPaciente as e:
+                    st.error(str(e))
+
+        todas = pacientes.carregar(codigo)
+        if todas:
+            st.subheader("Sessões guardadas")
+            for sv in reversed(todas):
+                col_a, col_b = st.columns([6, 1])
+                col_a.markdown(f"**Sessão {sv.sessao or 's/n'} · {sv.data[8:]}/{sv.data[5:7]}/{sv.data[:4]}**  \n{sv.resumo}")
+                if col_b.button("Apagar", key=f"ap_{sv.id}"):
+                    pacientes.apagar_sessao(codigo, sv.id)
+                    st.rerun()
+            with st.expander("Apagar todo o histórico deste " + termo):
+                if st.checkbox("Confirmo que quero apagar tudo", key="conf_apagar_pac") and st.button(
+                    "Apagar histórico completo"
+                ):
+                    pacientes.apagar_paciente(codigo)
+                    st.rerun()

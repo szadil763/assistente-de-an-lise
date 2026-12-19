@@ -98,11 +98,11 @@ def test_laudo_usa_finalidade_historico_e_referencias():
     assert "laudo" in draft.DOCUMENTOS and "laudo" not in draft.PADRAO
 
 
-def test_app_laudo_pede_finalidade_e_faixa_de_passos():
+def test_app_laudo_pede_finalidade_e_abas():
     at = AppTest.from_file(str(RAIZ / "app.py"), default_timeout=60).run()
     assert not at.exception
     assert not [t for t in at.text_input if t.label.startswith("Para que serve o laudo")]
     ms = next(m for m in at.multiselect if m.label == "Documentos a gerar")
     ms.set_value(["prontuario", "laudo"]).run()
     assert [t for t in at.text_input if t.label.startswith("Para que serve o laudo")]
-    assert any("Quem e quando" in m.value for m in at.markdown)
+    assert [t.label for t in at.tabs] == ["1 · Sessão", "2 · Áudio", "3 · Privacidade", "4 · Notas", "5 · Obras", "6 · Documentos", "7 · Memória", "⚙️ Ajustes"]

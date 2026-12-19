@@ -149,7 +149,7 @@ def test_modo_rede_pede_senha_antes_de_mostrar_qualquer_coisa(monkeypatch):
     at = _app().run()
     assert not at.exception
     assert not [b for b in at.button if b.label == "Transcrever o arquivo"]  # conteúdo escondido
-    assert not at.sidebar.selectbox  # nem a barra lateral
+    assert not at.selectbox  # nem os ajustes
 
     at.text_input[0].set_value("senha-do-teste-1")
     next(b for b in at.button if b.label == "Entrar").click().run()
@@ -188,14 +188,14 @@ def test_painel_sem_tailscale_orienta_a_instalar(monkeypatch, tmp_path):
     monkeypatch.setenv("PATH", str(tmp_path))
     at = _app().run()
     assert not at.exception
-    assert any("Instale o Tailscale" in c.value for c in at.sidebar.caption)
+    assert any("Instale o Tailscale" in c.value for c in at.caption)
 
 
 @posix
 def test_painel_ativa_e_mostra_link(ts):
     ts()
     at = _app().run()
-    botao = next(b for b in at.sidebar.button if b.label == "Ativar o acesso pelo celular")
+    botao = next(b for b in at.button if b.label == "Ativar o acesso pelo celular")
     botao.click().run()
     assert not at.exception
-    assert any(c.value == "https://pc.tail1.ts.net" for c in at.sidebar.code)
+    assert any(c.value == "https://pc.tail1.ts.net" for c in at.code)

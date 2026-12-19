@@ -22,7 +22,7 @@ def _app_com_biblioteca(url):
     biblioteca.indexar("trab.pdf", pdf_simples([LOREM_TRABALHO] * 2), "Psicologia do Trabalho", "Autor B", "Dejours", "bge-m3", url)
     at = AppTest.from_file(str(RAIZ / "app.py"), default_timeout=90)
     at.run()
-    at.sidebar.text_input[0].set_value(url)  # endereço do Ollama (falso)
+    next(t for t in at.text_input if t.label == "Endereço do Ollama").set_value(url)  # endereço do Ollama (falso)
     at.run()
     assert not at.exception
     return at
@@ -75,5 +75,5 @@ def test_botao_de_busca_desabilitado_sem_obras_ou_sem_texto(ollama):
 
 def test_modelo_de_busca_nao_aparece_como_redator(ollama):
     at = _app_com_biblioteca(ollama)
-    caixa = next(sb for sb in at.sidebar.selectbox if sb.label == "Modelo de linguagem")
+    caixa = next(sb for sb in at.selectbox if sb.label == "Modelo de linguagem")
     assert caixa.options == ["falso-llm:latest"]  # bge-m3 é só de busca
