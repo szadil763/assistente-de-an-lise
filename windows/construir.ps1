@@ -33,7 +33,7 @@ Checar "get-pip"
 Checar "pip install"
 
 Write-Host "==> Copiando o app"
-Copy-Item "$raiz\app.py" "$bundle\app\"
+Copy-Item "$raiz\app.py", "$raiz\VERSION" "$bundle\app\"
 Copy-Item "$raiz\requirements.txt", "$raiz\requirements-gpu.txt" "$bundle\app\"
 Copy-Item "$raiz\core" "$bundle\app\core" -Recurse
 Copy-Item "$raiz\modelos" "$bundle\app\modelos" -Recurse

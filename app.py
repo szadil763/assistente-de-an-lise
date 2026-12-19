@@ -16,7 +16,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from core import pacientes, acesso, anonymize, biblioteca, draft, llm, sugestoes
+from core import versao, pacientes, acesso, anonymize, biblioteca, draft, llm, sugestoes
 from core.docs import markdown_para_docx
 from core.transcribe import formatar_tempo, tem_gpu, transcrever, trechos_para_texto
 
@@ -225,6 +225,14 @@ with st.sidebar:
         index=1,
         help="Sessões longas precisam de mais. Usa mais memória da placa de vídeo.",
     )
+    avisar_versao = st.checkbox(
+        "Avisar quando houver versão nova",
+        value=versao.avisar_ligado(),
+        help="Faz uma consulta pública ao GitHub, sem enviar nenhum dado seu ou de pacientes.",
+    )
+    if avisar_versao != versao.avisar_ligado():
+        versao.definir_avisar(avisar_versao)
+    st.caption(f"Versão instalada: {versao.versao_instalada() or 'desconhecida'}")
     termo = st.selectbox("Como chamar quem é atendido", ["paciente", "analisando"])
     incluir_aviso = st.checkbox("Incluir aviso de rascunho no Word", value=True)
 
@@ -236,6 +244,20 @@ with st.sidebar:
 st.title("🗂️ Assistente de Sessão")
 st.caption("Do áudio da consulta ao rascunho dos seus documentos, em poucos passos. Tudo neste computador.")
 _faixa = st.empty()
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def _ultima_versao() -> str:
+    return versao.versao_publicada()
+
+
+if avisar_versao:
+    _nova = _ultima_versao()
+    if _nova and versao.e_mais_nova(_nova, versao.versao_instalada()):
+        with st.container(border=True):
+            st.markdown(f"🆕 **Há uma versão nova do app: {_nova}** (você usa a {versao.versao_instalada()}).")
+            st.caption("Baixe e instale por cima; seus dados continuam guardados.")
+            st.link_button("Baixar a versão nova", versao.link_instalador())
 st.info(
     "**Privado:** o áudio, o texto e os rascunhos **não saem deste computador**. "
     "Os rascunhos são um apoio: **você revisa e assina**. Depois de conferir, apague o áudio original.",

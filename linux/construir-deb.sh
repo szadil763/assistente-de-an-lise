@@ -32,7 +32,7 @@ rm -rf "$OPT/python/lib/python3.12/test" "$OPT/python/lib/python3.12/idlelib"
 "$PY" -m compileall -q "$OPT/python/lib" >/dev/null 2>&1 || true   # abre mais rápido (a pasta é só de leitura)
 
 echo "==> App"
-cp "$RAIZ/app.py" "$RAIZ/requirements.txt" "$RAIZ/requirements-gpu.txt" "$OPT/app/"
+cp "$RAIZ/app.py" "$RAIZ/VERSION" "$RAIZ/requirements.txt" "$RAIZ/requirements-gpu.txt" "$OPT/app/"
 cp -r "$RAIZ/core" "$RAIZ/modelos" "$RAIZ/.streamlit" "$OPT/app/"
 find "$OPT/app" -name __pycache__ -prune -exec rm -rf {} +
 

@@ -100,6 +100,10 @@ Digite o código do paciente (nunca o nome). Depois de anonimizar, na seção **
 
 Na seção **Documentos** marque *Laudo* e diga para que serve e para quem. O modelo segue a estrutura usual (identificação, demanda, procedimento, análise, conclusão, referências, local/data e assinatura) e usa a memória das sessões anteriores. É um **modelo genérico**: quando houver o laudo que o analista usa, o arquivo `modelos/laudo.md` é trocado. A conclusão vem marcada com *[revisar pelo analista]*, sem diagnóstico fechado.
 
+## 🆕 Avisos de versão nova
+
+O app consulta a página pública de releases do GitHub (no máximo a cada 6 horas) e, se houver versão mais nova, mostra um aviso com o botão de download. Nenhum dado do analista ou de pacientes é enviado. Dá para desligar em *Ajustes > Avisar quando houver versão nova*. A atualização continua manual: baixar e instalar por cima.
+
 ## Os modelos de relatório
 
 Ficam na pasta `modelos/` dentro da pasta do app e são arquivos de texto (no Windows: `%LOCALAPPDATA%\Programs\AssistenteDeSessao\app\modelos`). Para adaptar ao seu formato, edite `prontuario.md` e `supervisao.md` (o texto entre colchetes é instrução para o modelo). `_instrucoes_gerais.md` guarda as regras fixas: não inventar, não diagnosticar, marcar o que não consta, citar com tempo.
