@@ -16,7 +16,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from core import atualizar, gravacoes, versao, pacientes, acesso, anonymize, biblioteca, draft, llm, sugestoes
+from core import atualizar, piloto, gravacoes, versao, pacientes, acesso, anonymize, biblioteca, draft, llm, sugestoes
 from core.docs import markdown_para_docx
 from core.transcribe import formatar_tempo, tem_gpu, transcrever, trechos_para_texto
 
@@ -49,11 +49,19 @@ h2 { color: #2F6F6B; margin-top: 2.2rem; padding-top: .4rem; border-top: 2px sol
     unsafe_allow_html=True,
 )
 
+def _script_invisivel(html: str) -> None:
+    """Roda um pequeno script no navegador, sem mostrar nada na tela."""
+    if hasattr(st, "iframe"):
+        st.iframe(html, height=1)
+    else:  # Streamlit mais antigo
+        import streamlit.components.v1 as components
+
+        components.html(html, height=0)
+
+
 def _instalavel_no_celular() -> None:
     """Liga o manifesto do app (ícone na tela inicial, tela cheia). Roda no navegador."""
-    import streamlit.components.v1 as components
-
-    components.html(
+    _script_invisivel(
         """<script>
 const d = window.parent.document;
 const meta = (n, c) => { if (!d.querySelector(`meta[name="${n}"]`)) { const m = d.createElement('meta'); m.name = n; m.content = c; d.head.appendChild(m); } };
@@ -63,8 +71,7 @@ if (!d.querySelector('link[rel="manifest"]')) {
 }
 meta('theme-color', '#2F6F6B'); meta('apple-mobile-web-app-capable', 'yes'); meta('mobile-web-app-capable', 'yes');
 meta('apple-mobile-web-app-title', 'Sessão');
-</script>""",
-        height=0,
+</script>"""
     )
 
 
@@ -118,13 +125,12 @@ def _pagina_gravar() -> None:
         "2. Toque no microfone para começar. Toque no quadrado para terminar.\n"
         "3. Toque em **Enviar para o computador**."
     )
-    st.components.v1.html(
+    _script_invisivel(
         """<script>
 const p = window.parent;
 async function ligar() { try { if (p.navigator.wakeLock && p.document.visibilityState === 'visible') { await p.navigator.wakeLock.request('screen'); } } catch (e) {} }
 ligar(); p.document.addEventListener('visibilitychange', ligar);
-</script>""",
-        height=0,
+</script>"""
     )
     audio = st.audio_input("Gravação", key="gravacao_celular")
     if audio is not None:
@@ -354,10 +360,28 @@ with abas[0]:
     # ───────────────────────────── 1. Dados da sessão ─────────────────────────────
     _passo("1. Quem e quando", "Use um código no lugar do nome (ex.: P-014). Assim o nome nunca fica gravado.")
     c1, c2, c3, c4 = st.columns(4)
-    codigo = c1.text_input("Código do " + termo, placeholder="Ex.: P-014 (não use o nome)")
-    sessao_num = c2.text_input("Sessão nº")
-    data_sessao = c3.date_input("Data", value=date.today(), format="DD/MM/YYYY")
+    codigo = c1.text_input("Código do " + termo, key="campo_codigo", placeholder="Ex.: P-014 (não use o nome)")
+    sessao_num = c2.text_input("Sessão nº", key="campo_sessao")
+    data_sessao = c3.date_input("Data", value=date.today(), format="DD/MM/YYYY", key="campo_data")
     duracao = c4.text_input("Duração", key="duracao", placeholder="preenche após transcrever")
+
+    with st.expander("🧪 Paciente piloto (exemplo inventado, para testar o app)"):
+        st.caption(
+            "Uma pessoa e uma história **inventadas**. Preenche todos os campos e guarda 3 sessões anteriores na "
+            f"memória (código **{piloto.CODIGO}**). Serve para o analista conhecer cada recurso sem usar dados reais."
+        )
+        st.button("Preencher com o paciente piloto", type="primary", on_click=piloto.preencher_estado, args=(st.session_state,))
+        if st.button("Adicionar a obra de exemplo à biblioteca", disabled=not (modelos_disponiveis and llm.tem_modelo(modelo_busca, modelos_disponiveis))):
+            barra_p = st.progress(0.0, text="Indexando a obra de exemplo…")
+            try:
+                piloto.adicionar_obra(modelo_busca, url_ollama, lambda p, t: barra_p.progress(min(p, 1.0), text=t))
+                st.success("Obra de exemplo adicionada (aba 5 · Obras).")
+            except (biblioteca.ErroBiblioteca, llm.ErroModelo, llm.ErroPrivacidade) as e:
+                st.error(str(e))
+            barra_p.empty()
+        if st.button("Remover o piloto (memória e obra de exemplo)"):
+            piloto.remover_tudo()
+            st.rerun()
 
     data_iso = data_sessao.strftime("%Y-%m-%d")
     sessoes_anteriores = pacientes.anteriores(codigo, data_iso) if codigo.strip() else []
@@ -438,11 +462,13 @@ with abas[2]:
     a1, a2 = st.columns(2)
     nomes_paciente = a1.text_area(
         f"Nome e apelidos do {termo} (um por linha)",
+        key="campo_nomes_paciente",
         height=110,
         help=f"Viram [{termo.upper()}].",
     )
     outros_nomes = a2.text_area(
         "Outras pessoas, lugares e instituições (um por linha)",
+        key="campo_outros_nomes",
         height=110,
         placeholder="Carlos = marido\nColégio São José = escola\nAna",
         help="Use 'Nome = rótulo' para um rótulo legível. Sem rótulo, vira [NOME A], [NOME B]…",
@@ -476,6 +502,7 @@ with abas[3]:
     _passo("4. Suas anotações (opcional)", "O que você percebeu na sessão. As suas anotações valem mais do que a transcrição.")
     notas = st.text_area(
         "Impressões, associações, o que chamou sua atenção (têm prioridade sobre a transcrição)",
+        key="campo_notas",
         height=140,
     )
 
@@ -618,6 +645,7 @@ with abas[5]:
     if "laudo" in escolhidos:
         finalidade = st.text_input(
             "Para que serve o laudo e para quem? (aparece no documento)",
+            key="campo_finalidade",
             placeholder="Ex.: Solicitação de escola; ou: Encaminhamento a psiquiatra",
         )
     if {"evolucao", "laudo"} & set(escolhidos) and not (usar_historico and sessoes_anteriores):

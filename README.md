@@ -118,6 +118,10 @@ Ao abrir, o app consulta a página pública de releases do GitHub e, se houver v
 
 Se uma obra for um PDF só de imagens (escaneado), o app faz o reconhecimento do texto sozinho, em português, no próprio computador (pode levar alguns minutos por obra). A obra aparece marcada como *lida por OCR*: o reconhecimento pode ter erros pontuais, então **confira as citações** antes de usar. No Windows o OCR já vem no instalador; no Linux o `.deb` recomenda o `tesseract-ocr` e o `tesseract-ocr-por` (se faltar: `sudo apt install tesseract-ocr tesseract-ocr-por`).
 
+## 🧪 Paciente piloto (para testar)
+
+Na aba **1 · Sessão**, abra *Paciente piloto* e clique em **Preencher com o paciente piloto**. O app carrega uma pessoa e uma história **inventadas** (código `PILOTO-01`): 3 sessões anteriores já na memória e a 4ª sessão completa, com transcrição, nomes para anonimizar, anotações e finalidade do laudo. Dá para percorrer todas as abas: anonimizar, buscar ideias na obra de exemplo, gerar prontuário, supervisão, evolução e laudo, e salvar o resumo na memória. Depois, *Remover o piloto* apaga tudo isso.
+
 ## Os modelos de relatório
 
 Ficam na pasta `modelos/` dentro da pasta do app e são arquivos de texto (no Windows: `%LOCALAPPDATA%\Programs\AssistenteDeSessao\app\modelos`). Para adaptar ao seu formato, edite `prontuario.md` e `supervisao.md` (o texto entre colchetes é instrução para o modelo). `_instrucoes_gerais.md` guarda as regras fixas: não inventar, não diagnosticar, marcar o que não consta, citar com tempo.
