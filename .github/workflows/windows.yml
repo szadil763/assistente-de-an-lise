@@ -81,6 +81,18 @@ jobs:
           cat /tmp/app.log
           [ "${OK:-0}" = 1 ] || { echo "O app não respondeu"; exit 1; }
           pkill -f "streamlit run app.py" || true
+          # O código atualizado (zip pequeno) tem que abrir com o Python do pacote instalado
+          python3 tools/montar_atualizacao.py build/saida
+          rm -rf /tmp/ov && mkdir /tmp/ov && unzip -q build/saida/AssistenteDeSessao-App.zip -d /tmp/ov
+          echo 99.0.0 > /tmp/ov/VERSION
+          (cd /tmp/ov && STREAMLIT_SERVER_HEADLESS=true /opt/assistente-de-sessao/python/bin/python3 -c "import sys; sys.path.insert(0, sys.argv[1]); sys.argv = ['streamlit'] + sys.argv[2:]; from streamlit.web.cli import main; main()" /tmp/ov run app.py --server.port 8599 > /tmp/ov.log 2>&1 &)
+          for i in $(seq 1 45); do
+            sleep 2
+            if curl -fs http://127.0.0.1:8599/_stcore/health | grep -q ok; then OV=1; break; fi
+          done
+          cat /tmp/ov.log
+          [ "${OV:-0}" = 1 ] || { echo "O app atualizado não respondeu"; exit 1; }
+          pkill -f "server.port 8599" || true
           sudo apt-get purge -y assistente-de-sessao
           test ! -e /opt/assistente-de-sessao
           echo "TESTE OK"
@@ -88,7 +100,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: instalador-linux
-          path: build/saida/*.deb
+          path: |
+            build/saida/*.deb
+            build/saida/AssistenteDeSessao-App.zip
 
   publicar:
     if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'

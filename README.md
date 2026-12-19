@@ -104,9 +104,15 @@ Digite o código do paciente (nunca o nome). Depois de anonimizar, na seção **
 
 Na seção **Documentos** marque *Laudo* e diga para que serve e para quem. O modelo segue a estrutura usual (identificação, demanda, procedimento, análise, conclusão, referências, local/data e assinatura) e usa a memória das sessões anteriores. É um **modelo genérico**: quando houver o laudo que o analista usa, o arquivo `modelos/laudo.md` é trocado. A conclusão vem marcada com *[revisar pelo analista]*, sem diagnóstico fechado.
 
-## 🆕 Avisos de versão nova
+## 🔄 Atualização automática
 
-O app consulta a página pública de releases do GitHub (no máximo a cada 6 horas) e, se houver versão mais nova, mostra um aviso com o botão de download. Nenhum dado do analista ou de pacientes é enviado. Dá para desligar em *Ajustes > Avisar quando houver versão nova*. A atualização continua manual: baixar e instalar por cima.
+Ao abrir, o app consulta a página pública de releases do GitHub e, se houver versão nova, baixa **só o código** (um zip de poucos MB), confere a assinatura SHA-256 que o GitHub informa e passa a usá-lo na hora. Não precisa reinstalar nem baixar o instalador de novo. Se a versão nova não abrir, o app volta sozinho para a anterior. Enquanto o app fica aberto, ele também checa de tempos em tempos e avisa quando uma atualização foi baixada (vale na próxima abertura).
+
+- **Só quando mudam as bibliotecas** (novo programa, nova dependência) é preciso baixar o instalador completo; o app mostra um aviso com o botão de download.
+- Nenhum dado do analista ou de pacientes é enviado; é uma consulta pública ao GitHub.
+- Dá para desligar em *⚙️ Ajustes > Atualizar o app automaticamente*.
+- A atualização é código publicado por este repositório. Quem controla a conta do GitHub controla as atualizações: proteja-a com verificação em duas etapas.
+- Quem já tinha uma versão anterior à 0.10.0 precisa instalar a 0.10.0 uma vez, à mão. Dali em diante é tudo automático.
 
 ## 🔎 PDFs digitalizados (OCR automático)
 

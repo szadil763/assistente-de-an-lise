@@ -16,7 +16,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from core import gravacoes, versao, pacientes, acesso, anonymize, biblioteca, draft, llm, sugestoes
+from core import atualizar, gravacoes, versao, pacientes, acesso, anonymize, biblioteca, draft, llm, sugestoes
 from core.docs import markdown_para_docx
 from core.transcribe import formatar_tempo, tem_gpu, transcrever, trechos_para_texto
 
@@ -279,9 +279,10 @@ with abas[7]:
         help="Sessões longas precisam de mais. Usa mais memória da placa de vídeo.",
     )
     avisar_versao = st.checkbox(
-        "Avisar quando houver versão nova",
+        "Atualizar o app automaticamente",
         value=versao.avisar_ligado(),
-        help="Faz uma consulta pública ao GitHub, sem enviar nenhum dado seu ou de pacientes.",
+        help="Ao abrir, o app consulta o GitHub e baixa só o código novo (poucos MB). "
+        "Nenhum dado seu ou de pacientes é enviado.",
     )
     if avisar_versao != versao.avisar_ligado():
         versao.definir_avisar(avisar_versao)

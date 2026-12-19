@@ -21,6 +21,15 @@ Remove-Item Env:TESSDATA_PREFIX -ErrorAction SilentlyContinue
 & "$app\python\python.exe" -c "import sys; sys.path.insert(0, r'$app\app'); from core import ocr; assert ocr.disponivel(), 'OCR indisponivel'; print('ocr ok:', ocr.localizar_tesseract())"
 if ($LASTEXITCODE -ne 0) { throw "OCR não está disponível no app instalado" }
 
+Write-Host "Conferindo que o código atualizado entra na frente do instalado"
+$ov = Join-Path $env:TEMP "ov-teste"
+Remove-Item $ov -Recurse -Force -ErrorAction SilentlyContinue
+Copy-Item "$app\app" $ov -Recurse
+Set-Content "$ov\VERSION" "99.0.0"
+$v = & "$app\python\python.exe" -c "import sys; sys.path.insert(0, sys.argv[1]); from core import versao; print(versao.versao_instalada())" $ov
+if ($LASTEXITCODE -ne 0 -or $v.Trim() -ne "99.0.0") { throw "O código atualizado não ficou na frente (leu '$v')" }
+Write-Host "atualização ok: $v"
+
 Write-Host "Abrindo o app"
 $env:STREAMLIT_SERVER_HEADLESS = "true"
 $proc = Start-Process cmd.exe -ArgumentList "/c", "`"$app\iniciar.bat`"" -PassThru -WindowStyle Hidden
