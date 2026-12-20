@@ -16,7 +16,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from core import atualizar, piloto, preparo, gravacoes, servidor, trabalhos, versao, pacientes, acesso, anonymize, biblioteca, draft, llm, sugestoes
+from core import atualizar, nuvem, piloto, preparo, gravacoes, servidor, trabalhos, versao, pacientes, acesso, anonymize, biblioteca, draft, llm, sugestoes
 from core.docs import markdown_para_docx
 from core.transcribe import formatar_tempo, tem_gpu, transcrever, trechos_para_texto
 
@@ -277,7 +277,12 @@ with abas[7]:
     )
 
     st.divider()
-    url_ollama = st.text_input("Endereço do Ollama", llm.URL_PADRAO)
+    EM_NUVEM = nuvem.configurada()  # servidor com chave da IA na nuvem: escrita por API, só texto anonimizado
+    if EM_NUVEM:
+        url_ollama = nuvem.NUVEM
+        st.caption("☁️ A escrita dos documentos usa uma IA na nuvem, **sempre com o texto já anonimizado**.")
+    else:
+        url_ollama = st.text_input("Endereço do Ollama", llm.URL_PADRAO)
     modelos_disponiveis: list[str] = []
     ollama_fora = False
     try:
@@ -289,16 +294,21 @@ with abas[7]:
 
     modelos_chat = [m for m in modelos_disponiveis if not llm.eh_modelo_de_busca(m)]
 
-    if modelos_chat:
+    if EM_NUVEM:
+        modelo_llm = modelos_chat[0]
+    elif modelos_chat:
         padrao = next((i for i, m in enumerate(modelos_chat) if llm.tem_modelo(_plano.llm, [m])), 0)
         modelo_llm = st.selectbox("Modelo de linguagem", modelos_chat, index=padrao)
     else:
         modelo_llm = st.text_input("Modelo de linguagem", _plano.llm)
-    modelo_busca = st.text_input(
-        "Modelo de busca nas obras",
-        llm.MODELO_BUSCA,
-        help="Usado só para encontrar trechos parecidos nas suas obras (cerca de 1,2 GB).",
-    )
+    if EM_NUVEM:
+        modelo_busca = llm.MODELO_BUSCA
+    else:
+        modelo_busca = st.text_input(
+            "Modelo de busca nas obras",
+            llm.MODELO_BUSCA,
+            help="Usado só para encontrar trechos parecidos nas suas obras (cerca de 1,2 GB).",
+        )
     num_ctx = st.selectbox(
         "Memória de contexto",
         [8192, 16384, 32768],
@@ -435,12 +445,25 @@ with topo:
         return essencial_ok
 
     if servidor.modo_servidor():
-        _pronto = not ollama_fora and bool(modelos_chat)  # a escrita por IA na nuvem entra na etapa 2
+        _pronto = EM_NUVEM and bool(modelos_chat)
         if not _pronto:
-            st.info("A geração dos rascunhos por IA na nuvem chega na próxima etapa. Já dá para enviar o áudio, "
-                    "transcrever, anonimizar e conferir o texto.", icon="🛠️")
+            st.info("A escrita dos rascunhos ainda não está ligada neste servidor (falta a chave da IA, ANTHROPIC_API_KEY). "
+                    "Já dá para enviar o áudio, transcrever, anonimizar e conferir o texto.", icon="🛠️")
     else:
         _pronto = _preparo()
+
+
+def _ctx_nuvem():
+    """Na nuvem, declara os nomes da sessão; qualquer envio é conferido contra eles. Local: não faz nada."""
+    from contextlib import nullcontext
+
+    if not EM_NUVEM:
+        return nullcontext()
+    return nuvem.com_anonimizacao(anonymize.linhas(nomes_paciente), anonymize.linhas(outros_nomes), termo)
+
+
+def _seguro(texto: str) -> str:
+    return nuvem.anonimizar_para_envio(texto) if EM_NUVEM else texto
 
 
 with abas[0]:
@@ -638,6 +661,9 @@ with abas[4]:
 
 
     def _painel_biblioteca() -> None:
+        if EM_NUVEM:
+            st.info("A busca nas obras ainda não está disponível no servidor. Ela volta numa próxima etapa.", icon="🛠️")
+            return
         obras_ = biblioteca.listar_obras()
         st.caption(
             f"Os livros ficam só neste computador, em: `{biblioteca.pasta_biblioteca()}`. "
@@ -706,7 +732,7 @@ with abas[4]:
         "Rigor da busca", 0.20, 0.70, 0.40, 0.05,
         help="Mais alto = menos sugestões, mais parecidas com a sessão.",
     )
-    if st.button("Buscar sugestões nas obras", disabled=not (fonte.strip() and obras)):
+    if st.button("Buscar sugestões nas obras", disabled=not (fonte.strip() and obras) or EM_NUVEM):
         indice = biblioteca.carregar_indice(modelo_busca, set(lentes_sel) or None)
         if indice is None:
             st.error(f"Nenhuma obra (nas lentes escolhidas) foi indexada com o modelo de busca '{modelo_busca}'.")
@@ -758,7 +784,9 @@ with abas[5]:
         default=draft.PADRAO,
         format_func=draft.DOCUMENTOS.get,
     )
-    if fonte and not st.session_state.get("transcricao_anon"):
+    if EM_NUVEM and fonte and not st.session_state.get("transcricao_anon"):
+        st.warning("Aplique a anonimização na aba 3 antes de gerar: na nuvem, só texto anonimizado é enviado.", icon="🔒")
+    elif fonte and not st.session_state.get("transcricao_anon"):
         st.caption("⚠️ Usando a transcrição SEM anonimização (o modelo roda localmente, mas o rascunho pode conter nomes).")
     if aceitas:
         st.caption(f"{len(aceitas)} referência(s) aceita(s) vão para o relato de supervisão.")
@@ -775,7 +803,7 @@ with abas[5]:
             "💡 A evolução e o laudo ficam bem melhores com sessões anteriores guardadas na memória (veja a seção 7, no fim da página)."
         )
 
-    if st.button("Gerar rascunhos", type="primary", disabled=not (fonte.strip() and escolhidos and _pronto)):
+    if st.button("Gerar rascunhos", type="primary", disabled=not (fonte.strip() and escolhidos and _pronto and (st.session_state.get("transcricao_anon") or not EM_NUVEM))):
         meta = draft.Meta(
             codigo=codigo,
             sessao=sessao_num,
@@ -784,14 +812,17 @@ with abas[5]:
             termo=termo,
             finalidade=finalidade,
         )
+        if EM_NUVEM:
+            with _ctx_nuvem():
+                meta.finalidade = _seguro(finalidade)
         for tipo in escolhidos:
             try:
-                with st.status(f"{draft.DOCUMENTOS[tipo]}…", expanded=True) as status:
+                with st.status(f"{draft.DOCUMENTOS[tipo]}…", expanded=True) as status, _ctx_nuvem():
                     caixa = st.empty()
                     with caixa.container():
                         texto = st.write_stream(
                             draft.gerar_stream(
-                                tipo, fonte, notas, meta, modelo_llm,
+                                tipo, fonte, _seguro(notas), meta, modelo_llm,
                                 url=url_ollama, num_ctx=num_ctx,
                                 avisar=lambda m: status.update(label=m),
                                 referencias=sugestoes.formatar_referencias(aceitas),
@@ -837,9 +868,9 @@ with abas[6]:
             st.warning("Aplique a anonimização (seção 3) antes de salvar na memória.", icon="⚠️")
         if st.button("Propor resumo da sessão", disabled=not (anon_ok and modelo_llm)):
             try:
-                with st.spinner("Escrevendo o resumo…"):
+                with st.spinner("Escrevendo o resumo…"), _ctx_nuvem():
                     st.session_state["resumo_memoria"] = pacientes.gerar_resumo(
-                        st.session_state["transcricao_anon"], notas, modelo_llm,
+                        st.session_state["transcricao_anon"], _seguro(notas), modelo_llm,
                         url=url_ollama, num_ctx=num_ctx, termo=termo,
                     )
             except (llm.ErroModelo, llm.ErroPrivacidade) as e:

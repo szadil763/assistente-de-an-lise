@@ -9,6 +9,8 @@ services:
     restart: unless-stopped
     environment:
       ASSISTENTE_SENHA: ${ASSISTENTE_SENHA}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ASSISTENTE_MODELO_NUVEM: ${ASSISTENTE_MODELO_NUVEM:-}
       ASSISTENTE_RETENCAO_DIAS: ${RETENCAO_DIAS:-7}
     volumes:
       - dados:/dados

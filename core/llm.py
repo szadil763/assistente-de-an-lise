@@ -23,7 +23,18 @@ class ErroModelo(Exception):
     pass
 
 
+def _nuvem(url: str) -> bool:
+    from . import nuvem
+
+    return url == nuvem.NUVEM
+
+
 def validar_local(url: str) -> str:
+    if _nuvem(url):  # IA na nuvem: só no modo servidor, com chave e com texto anonimizado (core/nuvem.py)
+        from . import nuvem
+
+        nuvem.checar_uso()
+        return url
     host = (urlparse(url).hostname or "").lower()
     if host not in _HOSTS_LOCAIS and f"[{host}]" not in _HOSTS_LOCAIS:
         raise ErroPrivacidade(
@@ -35,6 +46,10 @@ def validar_local(url: str) -> str:
 
 def listar_modelos(url: str = URL_PADRAO) -> list[str]:
     url = validar_local(url)
+    if _nuvem(url):
+        from . import nuvem
+
+        return [nuvem.modelo()]
     try:
         r = requests.get(f"{url}/api/tags", timeout=5)
         r.raise_for_status()
@@ -53,6 +68,8 @@ MODELO_BUSCA = "bge-m3"  # embeddings multilíngues (bom em português)
 def embeddar(modelo: str, textos: list[str], url: str = URL_PADRAO, timeout: int = 600) -> list[list[float]]:
     """Vetores de significado dos textos, calculados pelo Ollama local."""
     url = validar_local(url)
+    if _nuvem(url):
+        raise ErroModelo("A busca nas obras ainda não está disponível no servidor.")
     try:
         r = requests.post(f"{url}/api/embed", json={"model": modelo, "input": textos}, timeout=timeout)
         if r.status_code == 404:
@@ -88,6 +105,8 @@ def baixar_modelo_stream(
 ) -> Iterator[tuple[str, int, int]]:
     """Baixa um modelo pelo Ollama. Gera (status, bytes_baixados, bytes_total)."""
     url = validar_local(url)
+    if _nuvem(url):
+        raise ErroModelo("Na nuvem não há modelo para baixar.")
     try:
         with requests.post(
             f"{url}/api/pull",
@@ -122,6 +141,11 @@ def conversar_stream(
 ) -> Iterator[str]:
     """Gera a resposta aos poucos (pedaços de texto)."""
     url = validar_local(url)
+    if _nuvem(url):
+        from . import nuvem
+
+        yield from nuvem.conversar_stream(sistema, usuario, modelo)
+        return
     corpo = {
         "model": modelo,
         "stream": True,

@@ -50,6 +50,21 @@ As portas 80 e 443 precisam estar liberadas no firewall do provedor.
 - Atualize o termo de consentimento do paciente para dizer que há processamento em servidor.
 - Nunca coloque o arquivo `.env` no GitHub (ele já está no `.gitignore`).
 
-## O que ainda não faz parte desta etapa
-A escrita dos rascunhos por IA na nuvem (API) é a etapa 2. Por enquanto o servidor transcreve,
-anonimiza e organiza; a geração de rascunhos só funciona se houver um Ollama no próprio servidor.
+## A IA que escreve os rascunhos (API do Claude)
+1. Crie uma conta em console.anthropic.com e uma **chave de API** (use a mesma conta para seus outros projetos).
+   Defina um limite de gastos mensal na conta, para não ter surpresa.
+2. No servidor, abra o `.env` e preencha `ANTHROPIC_API_KEY=` com a chave. Depois: `docker compose up -d`.
+3. Pronto: a aba 6 passa a gerar os documentos. O modelo padrão é o `claude-sonnet-5-5`; para trocar,
+   preencha `ASSISTENTE_MODELO_NUVEM` no `.env`.
+
+Regras de segurança (conferidas no código, com testes):
+- Só o texto **anonimizado** vai para a API. O botão "Gerar rascunhos" fica desligado até a anonimização ser aplicada.
+- As **notas** e a finalidade do laudo também passam pela anonimização antes de sair.
+- Antes de cada envio o app confere o texto inteiro: se ainda houver qualquer nome informado, CPF, telefone
+  ou e-mail, **nada é enviado** e a analista vê o aviso.
+- A chave fica só no servidor (arquivo `.env`, que não vai para o GitHub). Se ela vazar, revogue no console e crie outra.
+- Confira nas condições da API a retenção e o uso dos dados, e registre isso no termo de consentimento.
+
+## O que ainda não está nesta versão
+A busca de trechos nas obras (aba 5) ainda não funciona no servidor: ela precisa de um modelo de busca próprio,
+que fica para uma próxima etapa. O resto (transcrever, anonimizar, rascunhos, memória, laudo) funciona.
