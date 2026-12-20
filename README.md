@@ -43,6 +43,12 @@ Se a instalação falhar, rode o comando acima no terminal e envie a mensagem de
 
 Para **atualizar**, baixe e instale a versão nova por cima. Para **desinstalar**: Configurações do Windows > Aplicativos, ou `sudo apt remove assistente-de-sessao` no Linux.
 
+## 🌐 Modo servidor (sem instalar nada no computador)
+
+O app também roda num servidor e é usado pelo navegador, com senha e HTTPS. A transcrição acontece
+no servidor, em segundo plano, e o áudio é apagado ao terminar. Passo a passo em
+[docs/SERVIDOR.md](docs/SERVIDOR.md).
+
 ## 🚀 Primeira abertura (instalação automática do resto)
 
 Depois de instalar o app, a primeira tela mostra **Preparar tudo**. Um clique e o app confere o computador (memória e placa de vídeo), escolhe modelos de tamanho adequado e baixa o que falta: o Ollama (no Windows, sozinho), o modelo de escrita, o de transcrição e o de busca nas obras, com uma barra de progresso. É só uma vez e precisa de internet (de 20 a 40 minutos). Se a internet cair, é só clicar de novo: o que já foi baixado não se perde. No Linux, o Ollama ainda é instalado por um comando que o app mostra na tela.

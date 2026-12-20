@@ -55,7 +55,7 @@ def modo_rede() -> bool:
 
 
 def exige_senha() -> bool:
-    return os.environ.get("ASSISTENTE_EXIGE_SENHA") == "1"
+    return os.environ.get("ASSISTENTE_EXIGE_SENHA") == "1" or os.environ.get("ASSISTENTE_SERVIDOR") == "1"
 
 
 # ───────────────────────── QR code ─────────────────────────

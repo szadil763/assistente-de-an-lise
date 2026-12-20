@@ -1,0 +1,34 @@
+# Servidor do Assistente de Sessão: o app + o Caddy (HTTPS automático).
+# Uso: copie .env.exemplo para .env, preencha, e rode:  docker compose up -d --build
+services:
+  app:
+    build:
+      context: .
+      args:
+        WHISPER: ${WHISPER:-small}
+    restart: unless-stopped
+    environment:
+      ASSISTENTE_SENHA: ${ASSISTENTE_SENHA}
+      ASSISTENTE_RETENCAO_DIAS: ${RETENCAO_DIAS:-7}
+    volumes:
+      - dados:/dados
+    expose:
+      - "8501"          # só o Caddy enxerga; a internet não chega direto no app
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMINIO: ${DOMINIO}
+    volumes:
+      - ./servidor/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_dados:/data
+    depends_on:
+      - app
+
+volumes:
+  dados:
+  caddy_dados:

@@ -1,0 +1,8 @@
+# HTTPS automático (certificado gratuito). DOMINIO vem do arquivo .env.
+{$DOMINIO} {
+	encode zstd gzip
+	request_body {
+		max_size 1GB
+	}
+	reverse_proxy app:8501
+}

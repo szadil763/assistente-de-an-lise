@@ -16,7 +16,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from core import atualizar, piloto, preparo, gravacoes, versao, pacientes, acesso, anonymize, biblioteca, draft, llm, sugestoes
+from core import atualizar, piloto, preparo, gravacoes, servidor, trabalhos, versao, pacientes, acesso, anonymize, biblioteca, draft, llm, sugestoes
 from core.docs import markdown_para_docx
 from core.transcribe import formatar_tempo, tem_gpu, transcrever, trechos_para_texto
 
@@ -93,7 +93,10 @@ def _exigir_senha() -> None:
         return
     st.title("🔒 Assistente de Sessão")
     if not acesso.senha_definida():
-        st.error("Nenhuma senha foi criada. Feche o programa e abra de novo pelo atalho de acesso pelo celular.")
+        if servidor.modo_servidor():
+            st.error("O servidor ainda não tem senha. Defina ASSISTENTE_SENHA (8 caracteres ou mais) no arquivo .env e reinicie.")
+        else:
+            st.error("Nenhuma senha foi criada. Feche o programa e abra de novo pelo atalho de acesso pelo celular.")
         st.stop()
     limite = _limite_tentativas()
     espera = limite.bloqueado(time.time())
@@ -113,13 +116,23 @@ def _exigir_senha() -> None:
     st.stop()
 
 
+if servidor.modo_servidor():
+    try:
+        servidor.garantir_senha()
+    except ValueError:
+        pass
+    trabalhos.iniciar_worker()  # transcreve em segundo plano, mesmo com a página fechada
+
 _exigir_senha()
 
 
 def _pagina_gravar() -> None:
     """Página simples para gravar a sessão pelo celular. O áudio vai para o computador do analista."""
     st.title("🎙️ Gravar sessão")
-    st.caption("O áudio é guardado no computador do analista. Depois ele transcreve pela tela principal.")
+    if servidor.modo_servidor():
+        st.caption("O áudio vai para o servidor, é transcrito lá e apagado em seguida. Você pode fechar a página depois de enviar.")
+    else:
+        st.caption("O áudio é guardado no computador do analista. Depois ele transcreve pela tela principal.")
     st.markdown(
         "1. Deixe o celular **carregando** e com a **tela ligada** (travar a tela pode parar a gravação).\n"
         "2. Toque no microfone para começar. Toque no quadrado para terminar.\n"
@@ -135,10 +148,14 @@ ligar(); p.document.addEventListener('visibilitychange', ligar);
     audio = st.audio_input("Gravação", key="gravacao_celular")
     if audio is not None:
         st.audio(audio)
-        if st.button("Enviar para o computador", type="primary"):
+        if st.button("Enviar para o servidor" if servidor.modo_servidor() else "Enviar para o computador", type="primary"):
             try:
-                g = gravacoes.salvar(audio.getvalue(), "wav")
-                st.success(f"Pronto! Gravação guardada no computador ({g.rotulo}). Você já pode fechar esta página.")
+                if servidor.modo_servidor():
+                    trabalhos.criar(audio.getvalue(), ".wav", servidor.whisper_padrao(), "auto")
+                    st.success("Pronto! A gravação foi enviada e está sendo transcrita. Você já pode fechar esta página; o texto aparece na aba 2 · Áudio.")
+                else:
+                    g = gravacoes.salvar(audio.getvalue(), "wav")
+                    st.success(f"Pronto! Gravação guardada no computador ({g.rotulo}). Você já pode fechar esta página.")
             except (ValueError, OSError) as e:
                 st.error(f"Não consegui guardar: {e}")
     st.link_button("Voltar ao app", "/")
@@ -241,12 +258,15 @@ with abas[7]:
     st.caption("Normalmente você não precisa mexer aqui.")
     gpu = _gpu_disponivel()
     _plano = preparo.planejar(gpu)
-    st.caption("Placa NVIDIA detectada ✅" if gpu else "Sem placa NVIDIA detectada: usando processador (mais lento).")
+    if servidor.modo_servidor():
+        st.caption("Modo servidor: a transcrição roda no servidor, em segundo plano.")
+    else:
+        st.caption("Placa NVIDIA detectada ✅" if gpu else "Sem placa NVIDIA detectada: usando processador (mais lento).")
 
     modelo_whisper = st.selectbox(
         "Modelo de transcrição",
         ["large-v3", "medium", "small", "base"],
-        index=["large-v3", "medium", "small", "base"].index(_plano.whisper),
+        index=["large-v3", "medium", "small", "base"].index(servidor.whisper_padrao() if servidor.modo_servidor() else _plano.whisper),
         help="large-v3 é o mais preciso; no processador, prefira small ou medium. O app já escolheu o que serve neste computador.",
     )
     dispositivo = st.selectbox("Dispositivo", ["auto", "cuda", "cpu"], index=0)
@@ -285,21 +305,28 @@ with abas[7]:
         index=1,
         help="Sessões longas precisam de mais. Usa mais memória da placa de vídeo.",
     )
-    avisar_versao = st.checkbox(
-        "Atualizar o app automaticamente",
-        value=versao.avisar_ligado(),
-        help="Ao abrir, o app consulta o GitHub e baixa só o código novo (poucos MB). "
-        "Nenhum dado seu ou de pacientes é enviado.",
-    )
-    if avisar_versao != versao.avisar_ligado():
-        versao.definir_avisar(avisar_versao)
-    st.caption(f"Versão instalada: {versao.versao_instalada() or 'desconhecida'}")
+    if servidor.modo_servidor():
+        avisar_versao = False  # no servidor, quem atualiza é o administrador, não a usuária
+    else:
+        avisar_versao = st.checkbox(
+            "Atualizar o app automaticamente",
+            value=versao.avisar_ligado(),
+            help="Ao abrir, o app consulta o GitHub e baixa só o código novo (poucos MB). "
+            "Nenhum dado seu ou de pacientes é enviado.",
+        )
+        if avisar_versao != versao.avisar_ligado():
+            versao.definir_avisar(avisar_versao)
+    st.caption(f"Versão: {versao.versao_instalada() or 'desconhecida'}")
     termo = st.selectbox("Como chamar quem é atendido", ["paciente", "analisando"])
     incluir_aviso = st.checkbox("Incluir aviso de rascunho no Word", value=True)
 
-    st.divider()
-    with st.expander("📱 Acesso pelo celular"):
-        _painel_acesso()
+    if not servidor.modo_servidor():
+        st.divider()
+        with st.expander("📱 Acesso pelo celular"):
+            _painel_acesso()
+    else:
+        st.divider()
+        st.markdown(f"🎙️ **Página para gravar pelo celular:** adicione `?modo=gravar` ao endereço deste site.")
 
 with topo:
     # ───────────────────────────── Cabeçalho ─────────────────────────────
@@ -312,11 +339,14 @@ with topo:
 
     _t1, _t2 = st.columns([3, 1], vertical_alignment="center")
     _t1.title("🗂️ Assistente de Sessão")
-    _clicou_atualizar = _t2.button(
+    _clicou_atualizar = False if servidor.modo_servidor() else _t2.button(
         "🔄 Atualizar", type="primary" if _ha_nova else "secondary", use_container_width=True,
         help="Atualiza o app, instala as bibliotecas novas e atualiza os modelos. Seus dados não são mexidos.",
     )
-    st.caption("Do áudio da consulta ao rascunho dos seus documentos, em poucos passos. Tudo neste computador.")
+    st.caption(
+        "Do áudio da consulta ao rascunho dos seus documentos, em poucos passos. "
+        + ("Funciona pelo navegador; o áudio é apagado do servidor logo após a transcrição." if servidor.modo_servidor() else "Tudo neste computador.")
+    )
 
     if _clicou_atualizar:
         with st.status("Atualizando… pode demorar alguns minutos. Deixe esta janela aberta.", expanded=True) as _status:
@@ -346,11 +376,19 @@ with topo:
                     st.write("Para usar a versão nova, **feche o app (a janela preta) e abra de novo**.")
     elif _ha_nova:
         st.info(f"🆕 Há uma versão nova do app ({_nova}). Clique em **Atualizar**.", icon="🔄")
-    st.info(
-        "**Privado:** o áudio, o texto e os rascunhos **não saem deste computador**. "
-        "Os rascunhos são um apoio: **você revisa e assina**. Depois de conferir, apague o áudio original.",
-        icon="🔒",
-    )
+    if servidor.modo_servidor():
+        st.info(
+            "**Privado:** o acesso é protegido por senha e HTTPS. O áudio é **apagado do servidor** assim que a "
+            f"transcrição termina e o texto some sozinho em {trabalhos.retencao_dias():g} dias. "
+            "Os rascunhos são um apoio: **você revisa e assina**.",
+            icon="🔒",
+        )
+    else:
+        st.info(
+            "**Privado:** o áudio, o texto e os rascunhos **não saem deste computador**. "
+            "Os rascunhos são um apoio: **você revisa e assina**. Depois de conferir, apague o áudio original.",
+            icon="🔒",
+        )
 
 
     def _preparo() -> bool:
@@ -396,7 +434,13 @@ with topo:
                 st.button("Verificar de novo")
         return essencial_ok
 
-    _pronto = _preparo()
+    if servidor.modo_servidor():
+        _pronto = not ollama_fora and bool(modelos_chat)  # a escrita por IA na nuvem entra na etapa 2
+        if not _pronto:
+            st.info("A geração dos rascunhos por IA na nuvem chega na próxima etapa. Já dá para enviar o áudio, "
+                    "transcrever, anonimizar e conferir o texto.", icon="🛠️")
+    else:
+        _pronto = _preparo()
 
 
 with abas[0]:
@@ -443,6 +487,34 @@ with abas[1]:
     # ───────────────────────────── 2. Áudio ─────────────────────────────
     _passo("2. Gravação da sessão", "Escolha o arquivo de áudio. A transcrição leva alguns minutos; você pode corrigir o texto depois.")
 
+    @st.fragment(run_every=4)
+    def _fila_servidor(modelo: str, disp: str, vocab: str) -> None:
+        """Lista as transcrições do servidor; atualiza sozinha enquanto houver alguma em andamento."""
+        itens = trabalhos.listar()
+        if not itens:
+            st.caption("Nenhum áudio enviado ainda.")
+            return
+        with st.container(border=True):
+            st.markdown("🕐 **Transcrições no servidor**")
+            for t in itens[:8]:
+                a, b, c = st.columns([3, 3, 2], vertical_alignment="center")
+                a.write(f"{t.rotulo}" + (f" · {t.duracao}" if t.duracao else ""))
+                if t.estado == trabalhos.PRONTO:
+                    b.write("✅ Pronta")
+                    if c.button("Usar este texto", key=f"usar_{t.id}", type="primary"):
+                        st.session_state["transcricao"] = trabalhos.texto(t)
+                        st.session_state["duracao"] = t.duracao
+                        st.session_state.pop("transcricao_anon", None)
+                        st.session_state.pop("relatorio_anon", None)
+                        st.rerun(scope="app")
+                elif t.estado == trabalhos.ERRO:
+                    b.write(f"⚠️ Falhou: {t.erro}")
+                else:
+                    b.progress(t.progresso, text="Na fila…" if t.estado == trabalhos.NA_FILA else f"Transcrevendo… {int(t.progresso * 100)}%")
+                if t.estado in (trabalhos.PRONTO, trabalhos.ERRO) and c.button("Apagar", key=f"apagar_{t.id}"):
+                    trabalhos.apagar(t)
+                    st.rerun()
+
     def _transcrever_arquivo(caminho: str, apagar_depois: bool) -> None:
         try:
             barra = st.progress(0.0, text="Carregando o modelo (na primeira vez, baixa da internet)…")
@@ -470,7 +542,9 @@ with abas[1]:
                     pass
 
 
-    recebidas = gravacoes.listar()
+    if servidor.modo_servidor():
+        _fila_servidor(modelo_whisper, dispositivo, vocabulario)
+    recebidas = [] if servidor.modo_servidor() else gravacoes.listar()
     if recebidas:
         with st.container(border=True):
             st.markdown("📱 **Gravações recebidas do celular**")
@@ -484,7 +558,12 @@ with abas[1]:
                 st.rerun()
 
     arquivo = st.file_uploader("Ou escolha um arquivo de áudio do computador", type=TIPOS_AUDIO)
-    if st.button("Transcrever o arquivo", type="primary", disabled=arquivo is None):
+    if servidor.modo_servidor():
+        if st.button("Enviar para transcrever", type="primary", disabled=arquivo is None):
+            trabalhos.criar(arquivo.getvalue(), Path(arquivo.name).suffix or ".audio", modelo_whisper, dispositivo, vocabulario)
+            st.success("Áudio enviado! Pode fechar a página: a transcrição continua no servidor e aparece na lista acima.")
+            st.rerun()
+    elif st.button("Transcrever o arquivo", type="primary", disabled=arquivo is None):
         sufixo = Path(arquivo.name).suffix or ".audio"
         with tempfile.NamedTemporaryFile(delete=False, suffix=sufixo) as f:
             f.write(arquivo.getbuffer())

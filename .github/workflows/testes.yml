@@ -16,3 +16,22 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt pytest
       - run: python -m pytest -q
+
+  imagem-servidor:
+    # Constrói a imagem do servidor e confere que ela sobe, pede senha e responde.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --build-arg WHISPER=base -t assistente-servidor .
+      - name: Sobe e confere
+        run: |
+          docker run -d --name srv -p 8501:8501 -e ASSISTENTE_SENHA=uma-senha-boa-123 assistente-servidor
+          for i in $(seq 1 40); do
+            if curl -fs http://127.0.0.1:8501/_stcore/health >/dev/null; then ok=1; break; fi
+            sleep 3
+          done
+          docker logs srv | tail -20
+          test "$ok" = "1"
+          docker exec srv python -c "from core import acesso; assert acesso.verificar_senha('uma-senha-boa-123')"
+          docker exec srv python -c "from faster_whisper import WhisperModel; WhisperModel('base', device='cpu', compute_type='int8', local_files_only=True)"
+          docker exec srv tesseract --list-langs | grep -q por
