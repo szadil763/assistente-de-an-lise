@@ -124,6 +124,64 @@
     try { await base().set({ termo: S.termo, aviso: S.aviso, qualidade: S.qualidade, hist: S.hist }); } catch (e) { /* preferências são opcionais */ }
   }
 
+  /* ───────────── gravação por voz (transcrição do navegador) ───────────── */
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const G = { rec: null, ativo: false, inicio: 0, ultimoMarco: -999, parcial: '', base: '', tick: null, erros: 0 };
+  const mmss = (ms) => { const t = Math.floor(ms / 1000); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+  function gravarEstado(txt) { $('c-gravar').textContent = txt || ''; }
+  function mostrarTexto() {
+    const ta = $('f-transcricao');
+    ta.value = G.base + G.parcial; S.transcricao = ta.value; ta.scrollTop = ta.scrollHeight; sincronizarCampos();
+  }
+  function iniciarGravacao() {
+    if (!SR) return;
+    const r = new SR(); r.lang = 'pt-BR'; r.continuous = true; r.interimResults = true;
+    r.onresult = (ev) => {
+      let parcial = '';
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const txt = ev.results[i][0].transcript.trim();
+        if (ev.results[i].isFinal) {
+          const agora = Date.now() - G.inicio, marca = agora - G.ultimoMarco >= 45000;
+          if (marca) G.ultimoMarco = agora;
+          G.base += (G.base && !/\s$/.test(G.base) ? (marca ? '\n' : ' ') : '') + (marca ? '[' + mmss(agora) + '] ' : '') + txt;
+        } else parcial += (parcial ? ' ' : '') + txt;
+      }
+      G.parcial = parcial ? (G.base ? ' ' : '') + parcial : ''; mostrarTexto();
+    };
+    r.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { G.ativo = false; gravarEstado('Sem permissão para o microfone ou para a transcrição por voz. Digite ou cole o texto.'); }
+      else if (e.error === 'audio-capture') { G.ativo = false; gravarEstado('Não encontrei um microfone neste aparelho.'); }
+      else if (e.error === 'network') { G.ativo = false; gravarEstado('Sem conexão com o serviço de voz. O que já foi transcrito foi mantido.'); }
+    };
+    r.onend = () => {
+      G.base += G.parcial.trim() ? G.parcial : ''; G.parcial = ''; mostrarTexto();
+      if (G.ativo && G.erros < 20) { G.erros++; try { r.start(); return; } catch (_) { /* cai para parar */ } }
+      pararGravacao();
+    };
+    G.rec = r; r.start();
+  }
+  function alternarGravacao() {
+    if (G.ativo) { pararGravacao(); return; }
+    const ta = $('f-transcricao');
+    G.base = ta.value ? ta.value.replace(/\s+$/, '') + '\n' : ''; G.parcial = ''; G.erros = 0;
+    const m = /\[(\d+):(\d{2})\]\s*[^\[]*$/.exec(G.base);
+    G.inicio = Date.now() - (m ? (Number(m[1]) * 60 + Number(m[2])) * 1000 + 1000 : 0); G.ultimoMarco = m ? (Date.now() - G.inicio) : -999;
+    G.ativo = true; $('b-gravar').textContent = '⏹ Parar gravação'; $('b-gravar').classList.add('principal');
+    clearInterval(G.tick); G.tick = setInterval(() => gravarEstado('● Gravando… ' + mmss(Date.now() - G.inicio)), 500);
+    try { iniciarGravacao(); } catch (e) { pararGravacao(); gravarEstado('Não consegui iniciar a gravação.'); }
+  }
+  function pararGravacao() {
+    const eraAtivo = G.ativo; G.ativo = false; clearInterval(G.tick);
+    try { G.rec && G.rec.stop(); } catch (_) { /* já parou */ }
+    $('b-gravar').textContent = '🎙️ Gravar e transcrever'; $('b-gravar').classList.remove('principal');
+    if (eraAtivo) gravarEstado('Gravação encerrada. Confira o texto antes de seguir.');
+  }
+  function ligarGravacao() {
+    if (!SR) return;
+    $('bloco-gravar').hidden = false; $('dica-gravar').hidden = false;
+    $('b-gravar').addEventListener('click', alternarGravacao);
+  }
+
   /* ───────────── anonimização ───────────── */
   function aplicarAnonimizacao() {
     if (!S.transcricao.trim()) { $('c-anon').textContent = 'Cole o texto da sessão primeiro.'; return; }
@@ -537,7 +595,7 @@
   }
   function comecar(guardado) {
     if (guardado && guardado.S) Object.assign(S, guardado.S);
-    ligarCampos(); renderTudo(); ligarServicos();
+    ligarCampos(); ligarGravacao(); renderTudo(); ligarServicos();
     if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ S }));
   }
   const hot = window.claude && window.claude.hot;

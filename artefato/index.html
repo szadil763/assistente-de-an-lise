@@ -151,6 +151,11 @@ details > summary { cursor: pointer; font-weight: 600; color: var(--acento-forte
 
     <div class="cartao">
       <header><span class="passo">2</span><div><h2>O texto da sessão</h2><p class="dica">Cole aqui a transcrição. No celular, o gravador de voz com transcrição gera o texto sem enviar o áudio a lugar nenhum; copie e cole. Os tempos entre colchetes, como [12:34], são opcionais.</p></div></header>
+      <div class="linha" id="bloco-gravar" hidden>
+        <button class="b" id="b-gravar">🎙️ Gravar e transcrever</button>
+        <span class="contagem" id="c-gravar"></span>
+      </div>
+      <p class="dica" id="dica-gravar" hidden>O áudio <strong>não é guardado</strong> por esta página, mas a transcrição é feita pelo serviço de voz do seu navegador (no Chrome, isso envia o som aos servidores do Google). Nesse momento ainda não há anonimização. Se preferir que o áudio não saia do aparelho, use o gravador do celular e cole o texto. Use fone ou deixe o microfone perto de quem fala, e confira o texto depois.</p>
       <textarea id="f-transcricao" rows="10" class="leitura" placeholder="Cole ou escreva o texto da sessão aqui."></textarea>
       <p class="contagem" id="c-transcricao"></p>
     </div>
