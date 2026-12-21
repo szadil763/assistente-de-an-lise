@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistente de Sessão</title>
+<meta name="claude:search" content="Aplicativo para analistas: cola o texto de uma sessão, troca os nomes por etiquetas e gera rascunhos de prontuário, relato de supervisão, evolução, laudo e análise com a ajuda do Claude, usando as obras que a pessoa cadastra. Lembra de abas como um aplicativo de consultório, com biblioteca de obras e memória por paciente.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Direção: consultório calmo. Verde-petróleo sobre cinza-esverdeado claro; títulos em sans firme, texto dos documentos em serifa de leitura.
+   Layout: coluna única de 960px com abas no topo; cada aba é uma sequência de cartões numerados. */
+:root {
+  --fundo: #f2f5f4; --cartao: #ffffff; --tinta: #1f2b29; --suave: #5a6b68; --linha: #dbe3e1;
+  --acento: #2f6f6b; --acento-forte: #245753; --acento-fundo: #e3efed; --alerta: #9a5b00; --alerta-fundo: #fff4de;
+  --erro: #a32d2d; --erro-fundo: #fdeaea; --ok: #2d7a4b; --ok-fundo: #e5f4ea;
+  --f-corpo: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-leitura: "Literata", Georgia, "Times New Roman", serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --fundo: #131a19; --cartao: #1b2423; --tinta: #e6eeec; --suave: #9fb1ae; --linha: #2c3a38;
+    --acento: #6bb8b1; --acento-forte: #8fd0ca; --acento-fundo: #20312f; --alerta: #f0b45a; --alerta-fundo: #33291a;
+    --erro: #f08a8a; --erro-fundo: #35201f; --ok: #7fd1a0; --ok-fundo: #1c3025; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --fundo: #131a19; --cartao: #1b2423; --tinta: #e6eeec; --suave: #9fb1ae; --linha: #2c3a38;
+  --acento: #6bb8b1; --acento-forte: #8fd0ca; --acento-fundo: #20312f; --alerta: #f0b45a; --alerta-fundo: #33291a;
+  --erro: #f08a8a; --erro-fundo: #35201f; --ok: #7fd1a0; --ok-fundo: #1c3025; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--fundo); color: var(--tinta); font: 16px/1.5 var(--f-corpo); }
+body { padding: 0 16px 56px; }
+.pagina { max-width: 960px; margin: 0 auto; }
+h1, h2, h3 { text-wrap: balance; margin: 0; line-height: 1.2; }
+h1 { font-size: 1.55rem; font-weight: 700; color: var(--acento-forte); letter-spacing: -.01em; }
+h2 { font-size: 1.15rem; font-weight: 650; }
+p { margin: 0; }
+.topo { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; justify-content: space-between; padding: 22px 0 12px; }
+.sub { color: var(--suave); margin-top: 4px; }
+.estado { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { font-size: .8rem; padding: 3px 10px; border-radius: 999px; background: var(--acento-fundo); color: var(--acento-forte); border: 1px solid transparent; }
+.chip.off { background: var(--alerta-fundo); color: var(--alerta); }
+.chip.espera { background: transparent; color: var(--suave); border-color: var(--linha); }
+.privado { background: var(--acento-fundo); color: var(--acento-forte); border-radius: 12px; padding: 10px 14px; font-size: .92rem; margin-bottom: 14px; }
+.abas { display: flex; gap: 4px; overflow-x: auto; border-bottom: 2px solid var(--linha); margin-bottom: 18px; scrollbar-width: thin; }
+.aba { appearance: none; border: 0; background: none; color: var(--suave); font: inherit; font-weight: 600; padding: 11px 16px; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; white-space: nowrap; border-radius: 8px 8px 0 0; }
+.aba:hover { color: var(--tinta); background: var(--acento-fundo); }
+.aba[aria-selected="true"] { color: var(--acento-forte); border-bottom-color: var(--acento); }
+.painel[hidden] { display: none; }
+.painel { display: flex; flex-direction: column; gap: 16px; }
+.cartao { background: var(--cartao); border: 1px solid var(--linha); border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.cartao > header { display: flex; gap: 12px; align-items: baseline; }
+.passo { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--acento); color: #fff; font-weight: 700; font-size: .85rem; display: inline-grid; place-items: center; }
+.dica { color: var(--suave); font-size: .92rem; }
+label { font-weight: 600; font-size: .92rem; display: flex; flex-direction: column; gap: 4px; }
+label small { font-weight: 400; color: var(--suave); }
+input, select, textarea { font: inherit; color: var(--tinta); background: var(--cartao); border: 1px solid var(--linha); border-radius: 10px; padding: 9px 12px; width: 100%; min-width: 0; }
+textarea { resize: vertical; line-height: 1.55; }
+textarea.leitura { font-family: var(--f-leitura); font-size: 1.02rem; line-height: 1.65; }
+input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--acento); }
+input[type="range"] { padding: 0; accent-color: var(--acento); }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px solid color-mix(in srgb, var(--acento) 45%, transparent); outline-offset: 1px; }
+.grade4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.grade2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .grade4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grade2 { grid-template-columns: 1fr; } }
+.linha { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+button.b { font: inherit; font-weight: 600; border-radius: 10px; padding: 10px 18px; min-height: 44px; cursor: pointer; border: 1px solid var(--acento); background: var(--cartao); color: var(--acento-forte); }
+button.b:hover:not(:disabled) { background: var(--acento-fundo); }
+button.b.principal { background: var(--acento); color: #fff; }
+button.b.principal:hover:not(:disabled) { background: var(--acento-forte); }
+button.b.perigo { border-color: var(--erro); color: var(--erro); }
+button.b.leve { border-color: var(--linha); color: var(--suave); }
+button.b:disabled { opacity: .5; cursor: not-allowed; }
+.aviso { border-radius: 10px; padding: 10px 14px; font-size: .92rem; }
+.aviso.alerta { background: var(--alerta-fundo); color: var(--alerta); }
+.aviso.erro { background: var(--erro-fundo); color: var(--erro); }
+.aviso.ok { background: var(--ok-fundo); color: var(--ok); }
+.aviso.info { background: var(--acento-fundo); color: var(--acento-forte); }
+.aviso:empty { display: none; }
+.lista { display: flex; flex-direction: column; gap: 8px; }
+.item { display: flex; gap: 12px; align-items: center; justify-content: space-between; border: 1px solid var(--linha); border-radius: 10px; padding: 10px 14px; }
+.item > div { min-width: 0; }
+.item .t { font-weight: 600; overflow-wrap: anywhere; }
+.item .m { color: var(--suave); font-size: .88rem; }
+.pend { display: grid; grid-template-columns: 2fr 1.4fr 1.4fr; gap: 10px; border: 1px dashed var(--linha); border-radius: 10px; padding: 10px 14px; }
+.pend .arq { grid-column: 1 / -1; font-size: .88rem; color: var(--suave); overflow-wrap: anywhere; }
+@media (max-width: 720px) { .pend { grid-template-columns: 1fr; } }
+.sug { border: 1px solid var(--linha); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.sug.aceita { border-color: var(--acento); background: var(--acento-fundo); }
+.sug .cita { font-family: var(--f-leitura); font-size: .98rem; border-left: 3px solid var(--acento); padding-left: 12px; color: var(--tinta); }
+.sug h3 { font-size: .98rem; }
+.etiqueta { font-weight: 700; color: var(--acento-forte); }
+.saida { display: flex; flex-direction: column; gap: 10px; }
+.progresso { height: 8px; border-radius: 99px; background: var(--linha); overflow: hidden; }
+.progresso > i { display: block; height: 100%; background: var(--acento); width: 0; transition: width .2s; }
+.docs { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.docs label { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; }
+details > summary { cursor: pointer; font-weight: 600; color: var(--acento-forte); }
+.contagem { color: var(--suave); font-size: .88rem; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <header class="topo">
+    <div>
+      <h1>Assistente de Sessão</h1>
+      <p class="sub">Do texto da sessão ao rascunho dos seus documentos, em poucos passos.</p>
+    </div>
+    <div class="estado" id="estado" aria-live="polite">
+      <span class="chip espera" id="chip-claude">Claude: conectando…</span>
+      <span class="chip espera" id="chip-dados">Seus dados: conectando…</span>
+      <span class="chip espera" id="chip-word">Word: conectando…</span>
+    </div>
+  </header>
+
+  <p class="privado">🔒 Antes de qualquer envio ao Claude, os nomes são trocados por etiquetas. Os rascunhos são um apoio: <strong>você revisa e assina</strong>.</p>
+
+  <nav class="abas" role="tablist" aria-label="Seções">
+    <button class="aba" role="tab" id="t-sessao" data-aba="sessao" aria-selected="true">1 · Sessão</button>
+    <button class="aba" role="tab" id="t-obras" data-aba="obras" aria-selected="false">2 · Obras</button>
+    <button class="aba" role="tab" id="t-docs" data-aba="docs" aria-selected="false">3 · Documentos</button>
+    <button class="aba" role="tab" id="t-memoria" data-aba="memoria" aria-selected="false">4 · Memória</button>
+    <button class="aba" role="tab" id="t-ajustes" data-aba="ajustes" aria-selected="false">⚙️ Ajustes</button>
+  </nav>
+
+  <!-- ───────── 1 · Sessão ───────── -->
+  <section class="painel" id="p-sessao" role="tabpanel" aria-labelledby="t-sessao">
+    <div class="cartao">
+      <header><span class="passo">1</span><div><h2>Quem e quando</h2><p class="dica">Use um código no lugar do nome (ex.: P-014). Assim o nome nunca fica gravado.</p></div></header>
+      <div class="grade4">
+        <label>Código do <span class="rot-termo">paciente</span><input id="f-codigo" list="lista-codigos" autocomplete="off" placeholder="Ex.: P-014 (não use o nome)"></label>
+        <label>Sessão nº<input id="f-sessao" inputmode="numeric" autocomplete="off"></label>
+        <label>Data<input id="f-data" type="date"></label>
+        <label>Duração<input id="f-duracao" autocomplete="off" placeholder="Ex.: 50 min"></label>
+      </div>
+      <datalist id="lista-codigos"></datalist>
+      <details>
+        <summary>🧪 Paciente piloto (exemplo inventado, para treinar)</summary>
+        <div class="linha" style="margin-top:10px">
+          <button class="b principal" id="b-piloto">Preencher com o paciente piloto</button>
+          <button class="b leve" id="b-piloto-sair">Remover o piloto</button>
+        </div>
+        <p class="dica" id="info-piloto" style="margin-top:8px">Uma pessoa e uma história <strong>inventadas</strong>. Preenche os campos e guarda 3 sessões anteriores e uma obra de exemplo.</p>
+      </details>
+    </div>
+
+    <div class="cartao">
+      <header><span class="passo">2</span><div><h2>O texto da sessão</h2><p class="dica">Cole aqui a transcrição. No celular, o gravador de voz com transcrição gera o texto sem enviar o áudio a lugar nenhum; copie e cole. Os tempos entre colchetes, como [12:34], são opcionais.</p></div></header>
+      <textarea id="f-transcricao" rows="10" class="leitura" placeholder="Cole ou escreva o texto da sessão aqui."></textarea>
+      <p class="contagem" id="c-transcricao"></p>
+    </div>
+
+    <div class="cartao">
+      <header><span class="passo">3</span><div><h2>Proteger as identidades</h2><p class="dica">Escreva os nomes que aparecem na conversa. Eles viram etiquetas como [PACIENTE]. Leia o resultado antes de seguir.</p></div></header>
+      <div class="grade2">
+        <label>Nome e apelidos do <span class="rot-termo">paciente</span> <small>um por linha</small><textarea id="f-nomes" rows="4"></textarea></label>
+        <label>Outras pessoas, lugares e instituições <small>um por linha; use “Nome = rótulo” para um rótulo legível</small><textarea id="f-outros" rows="4" placeholder="Carlos = marido&#10;Colégio São José = escola&#10;Ana"></textarea></label>
+      </div>
+      <div class="linha"><button class="b principal" id="b-anonimizar">Aplicar anonimização</button><span class="contagem" id="c-anon"></span></div>
+      <div id="bloco-anon" hidden>
+        <p class="aviso alerta">A anonimização automática não pega tudo (apelidos, diminutivos, referências indiretas). Leia o texto abaixo e corrija o que faltar antes de gerar os documentos.</p>
+        <label style="margin-top:10px">Texto anonimizado <small>editável: é este texto que vai para o Claude</small><textarea id="f-anon" rows="10" class="leitura"></textarea></label>
+      </div>
+    </div>
+
+    <div class="cartao">
+      <header><span class="passo">4</span><div><h2>Suas anotações <small style="font-weight:400">(opcional)</small></h2><p class="dica">O que você percebeu na sessão. As suas anotações valem mais do que o texto. Nomes nelas também são trocados antes do envio.</p></div></header>
+      <textarea id="f-notas" rows="5" class="leitura"></textarea>
+    </div>
+  </section>
+
+  <!-- ───────── 2 · Obras ───────── -->
+  <section class="painel" id="p-obras" role="tabpanel" aria-labelledby="t-obras" hidden>
+    <div class="cartao">
+      <header><span class="passo">1</span><div><h2>Sua biblioteca</h2><p class="dica">Adicione livros e artigos que você possui (PDF com texto, EPUB, Word ou texto). Eles ficam só na sua conta e servem para buscar trechos e apoiar as análises. As citações vêm <strong>copiadas da obra</strong>, nunca escritas pelo Claude.</p></div></header>
+      <div id="aviso-obras" class="aviso info"></div>
+      <label>Escolher arquivos<input id="f-obras" type="file" multiple accept=".pdf,.epub,.docx,.txt,.md"></label>
+      <div class="lista" id="pend-obras"></div>
+      <div class="linha"><button class="b principal" id="b-add-obras" hidden>Adicionar à biblioteca</button><span class="contagem" id="prog-obras"></span></div>
+      <div class="lista" id="lista-obras"></div>
+    </div>
+
+    <div class="cartao">
+      <header><span class="passo">2</span><div><h2>Ideias e ponderações a partir das obras</h2><p class="dica">O Claude lê o texto anonimizado da sessão, o app procura trechos nas suas obras e o Claude propõe hipóteses de leitura e ponderações. Você marca as que quer levar para os documentos.</p></div></header>
+      <label>Quantas sugestões <small id="n-sug-v">6</small><input id="n-sug" type="range" min="3" max="10" value="6"></label>
+      <div class="linha"><button class="b principal" id="b-buscar">Buscar nas obras</button><button class="b leve" id="b-buscar-parar" hidden>Parar</button><span class="contagem" id="prog-busca"></span></div>
+      <div id="aviso-busca" class="aviso"></div>
+      <div class="lista" id="res-sug"></div>
+    </div>
+  </section>
+
+  <!-- ───────── 3 · Documentos ───────── -->
+  <section class="painel" id="p-docs" role="tabpanel" aria-labelledby="t-docs" hidden>
+    <div class="cartao">
+      <header><span class="passo">1</span><div><h2>O que gerar</h2><p class="dica">Cada documento vira um rascunho que você edita e baixa em Word.</p></div></header>
+      <div class="docs" id="sel-docs"></div>
+      <label id="rot-finalidade" hidden>Para que serve o laudo e para quem? <small>aparece no documento</small><input id="f-finalidade" placeholder="Ex.: Solicitação de escola; ou: Encaminhamento a psiquiatra"></label>
+      <div class="grade2">
+        <label>Cuidado na escrita<select id="f-qualidade"><option value="default">Padrão (mais rápido)</option><option value="complex">Mais cuidadoso (mais lento, usa mais do seu limite)</option></select></label>
+        <label>Usar o histórico do <span class="rot-termo">paciente</span><select id="f-hist"><option value="1">Sim, quando houver (continuidade entre sessões)</option><option value="0">Não usar</option></select></label>
+      </div>
+      <p class="aviso" id="aviso-docs"></p>
+      <div class="linha"><button class="b principal" id="b-gerar">Gerar rascunhos</button><button class="b leve" id="b-gerar-parar" hidden>Parar</button><span class="contagem" id="prog-docs"></span></div>
+    </div>
+    <div class="saida" id="saidas"></div>
+  </section>
+
+  <!-- ───────── 4 · Memória ───────── -->
+  <section class="painel" id="p-memoria" role="tabpanel" aria-labelledby="t-memoria" hidden>
+    <div class="cartao">
+      <header><span class="passo">1</span><div><h2>Resumo da sessão para a memória</h2><p class="dica">Guarda só um <strong>resumo curto</strong>, feito a partir do texto anonimizado. Não guarda áudio nem a transcrição. Você revisa e pode apagar quando quiser.</p></div></header>
+      <div id="aviso-mem" class="aviso"></div>
+      <div class="linha"><button class="b principal" id="b-resumo">Propor resumo da sessão</button></div>
+      <textarea id="f-resumo" rows="5" class="leitura" placeholder="O resumo aparece aqui para você revisar."></textarea>
+      <div class="linha"><button class="b principal" id="b-salvar-mem" disabled>Salvar na memória</button></div>
+    </div>
+    <div class="cartao">
+      <header><span class="passo">2</span><div><h2>Sessões guardadas deste <span class="rot-termo">paciente</span></h2></div></header>
+      <div class="lista" id="lista-mem"></div>
+      <div class="linha"><button class="b perigo" id="b-apagar-paciente" hidden>Apagar toda a memória deste paciente</button></div>
+    </div>
+  </section>
+
+  <!-- ───────── Ajustes ───────── -->
+  <section class="painel" id="p-ajustes" role="tabpanel" aria-labelledby="t-ajustes" hidden>
+    <div class="cartao">
+      <header><div><h2>Preferências</h2></div></header>
+      <div class="grade2">
+        <label>Como chamar quem é atendido<select id="f-termo"><option value="paciente">paciente</option><option value="analisando">analisando</option></select></label>
+        <label>Aviso de rascunho no Word<select id="f-aviso"><option value="1">Incluir</option><option value="0">Não incluir</option></select></label>
+      </div>
+    </div>
+    <div class="cartao">
+      <header><div><h2>Modelos dos documentos</h2><p class="dica">Você pode mudar a estrutura de cada documento. Os marcadores {codigo}, {sessao}, {data}, {duracao} e {finalidade} são preenchidos sozinhos. As suas mudanças ficam guardadas na sua conta.</p></div></header>
+      <label>Documento<select id="m-tipo"></select></label>
+      <textarea id="m-texto" rows="16" class="leitura"></textarea>
+      <div class="linha"><button class="b principal" id="b-m-salvar">Salvar modelo</button><button class="b leve" id="b-m-restaurar">Voltar ao modelo original</button><span class="contagem" id="c-modelo"></span></div>
+    </div>
+    <div class="cartao">
+      <header><div><h2>Cópia de segurança</h2><p class="dica">Baixe um arquivo com a memória por paciente, seus modelos e preferências. As obras não entram (adicione-as de novo, se precisar).</p></div></header>
+      <div class="linha"><button class="b" id="b-exportar">Baixar cópia</button><label style="flex-direction:row;align-items:center;gap:8px;font-weight:500">Restaurar de um arquivo <input id="f-importar" type="file" accept=".json"></label></div>
+      <p class="aviso" id="aviso-backup"></p>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="js/dados.js"></script>
+<script src="js/nucleo.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+{ "name": "testes-artefato", "private": true, "version": "1.0.0",
+  "description": "Testes do artefato (Node). Rode: npm install && npm test",
+  "scripts": { "test": "node --test nucleo.test.js" },
+  "devDependencies": { "jszip": "3.10.1", "pdfjs-dist": "3.11.174", "playwright": "*" } }
