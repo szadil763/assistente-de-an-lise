@@ -13,14 +13,13 @@ const path = require('path');
   await pg.goto('file://' + path.resolve(__dirname, '..', 'index.html'));
   await pg.waitForTimeout(500);
   await pg.click('#b-gravar');
-  const fala = (txt, fin) => pg.evaluate(([t, f]) => { const r = window.__r; const res = [Object.assign([{ transcript: t }], { isFinal: f })]; r.onresult({ resultIndex: 0, results: res }); }, [txt, fin]);
-  await fala('bom dia', false); console.log('parcial:', await pg.inputValue('#f-transcricao'));
-  await fala('bom dia, como você está', true);
-  await pg.waitForTimeout(100);
-  await pg.evaluate(() => { window.__r.onend(); }); // reinício automático
-  await fala('estou cansada', true);
-  console.log('texto:', JSON.stringify(await pg.inputValue('#f-transcricao')));
-  await pg.click('#b-gravar'); await pg.waitForTimeout(200);
-  console.log('estado:', await pg.textContent('#c-gravar'), await pg.textContent('#b-gravar'), erros);
+  const fala = (txt, fin) => pg.evaluate(([t, f]) => { const r = window.__r; r.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal: f })] }); }, [txt, fin]);
+  for (let k = 0; k < 40; k++) { await fala('frase ' + k, true); await pg.evaluate(() => window.__r.onend()); await pg.waitForTimeout(260); }
+  let t = await pg.inputValue('#f-transcricao'); console.log('após 40 reinícios:', t.split('frase').length - 1, 'frases; ainda gravando:', (await pg.textContent('#b-gravar')).includes('Parar'));
+  for (let k = 0; k < 9; k++) { await pg.evaluate(() => { window.__r.onerror({ error: 'network' }); window.__r.onend(); }); await pg.waitForTimeout(300); }
+  await pg.waitForTimeout(4500);
+  console.log('após rede caída:', await pg.textContent('#c-gravar'), '|', await pg.textContent('#b-gravar'));
+  await pg.click('#b-gravar'); await fala('de volta', true);
+  console.log('retomou:', (await pg.inputValue('#f-transcricao')).slice(-40).replace(/\n/g,' / '), erros);
   await b.close();
 })();
