@@ -47,9 +47,11 @@ const mime = { '.js': 'text/javascript', '.html': 'text/html' };
   console.log('sessão inteira:', (await pg.locator('#lista-mem textarea').inputValue()).slice(0, 60).replace(/\n/g, ' '));
   await bs.nth(0).click(); await pg.waitForTimeout(200);
   console.log('resumo aberto:', (await pg.locator('#lista-mem textarea').inputValue()).slice(0, 50));
+  await pg.locator('#lista-mem .item').first().locator('button').nth(1).click(); await pg.waitForTimeout(300); console.log('piloto antiga:', (await pg.locator('#lista-mem textarea').first().inputValue()).slice(0,60).replace(/\n/g,' '));
   const ant = pg.locator('#lista-mem .item').first().locator('button').nth(1);
-  console.log('antiga: sessão inteira desabilitada =', await ant.isDisabled());
-  await bs.nth(1).click(); await pg.waitForTimeout(200); await pg.locator('#lista-mem button', { hasText: 'Apagar só o texto' }).click(); await pg.waitForTimeout(300);
+  
+  await pg.locator('#lista-mem .item').first().locator('button').nth(1).click(); await pg.waitForTimeout(200);
+  await pg.locator('#lista-mem .item').last().locator('button').nth(1).click(); await pg.waitForTimeout(300); await pg.locator('#lista-mem button', { hasText: 'Apagar só o texto' }).click(); await pg.waitForTimeout(300);
   console.log('após apagar texto, desabilitado =', await pg.locator('#lista-mem .item').last().locator('button').nth(1).isDisabled());
   console.log('mem:', (await pg.textContent('#lista-mem')).slice(0, 150));
   await pg.screenshot({ path: 'saida/tela.png', fullPage: true });

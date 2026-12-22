@@ -588,6 +588,12 @@
     } catch (e) { aviso('aviso-backup', 'erro', e && e.message ? e.message : msgDb(e)); }
     $('f-importar').value = '';
   }
+  // Textos fictícios (já anonimizados) das 3 sessões anteriores do paciente piloto.
+  const TEXTOS_PILOTO = [
+    '[00:05] Boa tarde. Pode ficar à vontade.\n[00:12] Obrigada. Eu não sei bem por onde começar. Ando muito cansada, e no trabalho fico ansiosa o tempo todo.\n[00:40] O que acontece no trabalho?\n[00:48] Sou professora. Sou a que resolve tudo para todo mundo. Se alguém falta, eu cubro. Se alguém erra, eu arrumo.\n[01:30] E em casa?\n[01:35] Em casa também. [MÃE] liga, e eu atendo, mas... enfim. Isso não é o ponto.\n[01:50] Você mudou de assunto.\n[01:55] É. Prefiro falar do trabalho.\n[02:40] Podemos nos encontrar toda semana, às terças, no mesmo horário.\n[02:46] Combinado. Obrigada por me ouvir.',
+    '[00:04] Como foi a semana?\n[00:10] Difícil. Dormi mal. Domingo à noite é sempre pior.\n[00:30] O que se passa nos domingos?\n[00:38] Penso na semana inteira antes de ela começar. [MARIDO] dorme, e eu fico olhando o teto.\n[01:05] E com [MARIDO]?\n[01:10] Ele é bom, mas quase não conversa. A casa é muito quieta.\n[01:45] Quieta como?\n[01:50] Como era na infância. Eu ficava em silêncio para não incomodar [MÃE], que vivia cansada.\n[02:30] O que a faz calar?\n[02:35] Não sei. Nunca pensei nisso.',
+    '[00:03] Pode começar por onde quiser.\n[00:11] Trouxe [FILHA] à consulta da escola. Ela começou a ter dor de barriga antes de ir.\n[00:45] E o que você sentiu?\n[00:50] Culpa. Sinto que não estou presente o bastante.\n[01:20] Isso lhe é familiar?\n[01:26] Lembrei de uma vez em que [MÃE] adoeceu. Eu tinha uns 9 anos. Achei que era por causa do meu mau comportamento.\n[02:10] Você carregou isso por muito tempo.\n[02:16] Carreguei. Nunca contei a ninguém.\n[02:50] Na próxima semana a visita de [MÃE] está marcada. Não sei como vou me sentir.',
+  ];
   async function carregarPiloto() {
     const P = D.PILOTO;
     Object.assign(S, { codigo: P.codigo, sessao: P.sessao, data: hojeISO(), duracao: P.duracao, transcricao: P.transcricao, nomes: P.nomesPaciente, outros: P.outrosNomes, notas: P.notas, finalidade: P.finalidade, anon: '', anonDe: '', contagem: {}, docs: {}, sug: [], aceitas: {}, resumo: '' });
@@ -598,7 +604,8 @@
       for (const [i, a] of P.anteriores.entries()) {
         const dt = new Date(hoje); dt.setDate(dt.getDate() - a.dias);
         const iso = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
-        const id = 'piloto-01_s' + (i + 1), doc = { codigo: P.codigo, slug: slug(P.codigo), sessao: a.sessao, data: iso, resumo: a.resumo, criado: new Date().toISOString() };
+        const id = 'piloto-01_s' + (i + 1), txt = TEXTOS_PILOTO[i] || '', doc = { codigo: P.codigo, slug: slug(P.codigo), sessao: a.sessao, data: iso, resumo: a.resumo, temTexto: !!txt, criado: new Date().toISOString() };
+        if (txt) { await sub('sessoes').doc(id).set({ texto: txt }); textos[id] = txt; }
         await sub('memoria').doc(id).set(doc); memoria = memoria.filter((x) => x.id !== id).concat([Object.assign({ id }, doc)]);
       }
       const pass = N.segmentarPassagens(paginasVirtuais(P.textoObra, 120)), blocos = N.empacotar(pass);
