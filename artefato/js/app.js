@@ -477,6 +477,20 @@
 
   /* ───────────── memória por paciente ───────────── */
   const memoriaDoPaciente = () => memoria.filter((m) => m.slug === slug(S.codigo)).sort((a, b) => (a.data || '').localeCompare(b.data || ''));
+  const aberta = {}, textos = {};
+  async function abrirSessao(m, modo) {
+    aberta[m.id] = modo; if (!modo) delete aberta[m.id];
+    renderMemoria();
+    if (modo === 'sessao' && textos[m.id] === undefined) {
+      try { const d = await sub('sessoes').doc(m.id).get(); textos[m.id] = d.exists ? (d.data().texto || '') : 'O texto desta sessão não foi encontrado.'; }
+      catch (e) { textos[m.id] = msgDb(e); }
+      renderMemoria();
+    }
+  }
+  async function apagarTexto(m) {
+    try { await sub('sessoes').doc(m.id).delete(); const { id, ...r } = m; await sub('memoria').doc(m.id).set(Object.assign(r, { temTexto: false })); } catch (e) { aviso('aviso-mem', 'erro', msgDb(e)); return; }
+    m.temTexto = false; delete textos[m.id]; aberta[m.id] = 'resumo'; renderMemoria();
+  }
   function renderMemoria() {
     const lista = $('lista-mem'); lista.replaceChildren();
     const dl = $('lista-codigos'); dl.replaceChildren();
@@ -488,8 +502,18 @@
     const ms = memoriaDoPaciente();
     if (!ms.length) lista.append(el('p', { class: 'dica' }, S.codigo.trim() ? 'Nenhuma sessão guardada para este código.' : 'Escolha um código na aba 1 · Sessão.'));
     for (const m of ms) {
-      lista.append(el('div', { class: 'item' }, el('div', {}, el('div', { class: 't' }, 'Sessão ' + (m.sessao || 's/n') + ' · ' + dataBR(m.data)), el('div', { class: 'm' }, m.resumo)),
-        el('button', { class: 'b leve', onClick: () => apagarSessao(m) }, 'Apagar')));
+      const modo = aberta[m.id] || '';
+      const botao = (rot, qual, desligado) => el('button', { class: 'b leve' + (modo === qual ? ' ativo' : ''), disabled: desligado, title: desligado ? 'O texto desta sessão não foi guardado.' : false, onClick: () => abrirSessao(m, modo === qual ? '' : qual) }, rot);
+      const cab = el('div', { class: 'item' }, el('div', {}, el('div', { class: 't' }, 'Sessão ' + (m.sessao || 's/n') + ' · ' + dataBR(m.data)), el('div', { class: 'm' }, modo ? '' : (m.resumo.length > 140 ? m.resumo.slice(0, 140) + '…' : m.resumo))),
+        el('div', { class: 'linha' }, botao('Resumo', 'resumo', false), botao('Sessão inteira', 'sessao', !m.temTexto), el('button', { class: 'b leve', onClick: () => apagarSessao(m) }, 'Apagar')));
+      lista.append(cab);
+      if (modo) {
+        const texto = modo === 'resumo' ? m.resumo : (textos[m.id] === undefined ? 'Carregando…' : textos[m.id]);
+        const ta = el('textarea', { rows: modo === 'resumo' ? 6 : 16, class: 'leitura', readonly: true }); ta.value = texto;
+        const acoes = [el('button', { class: 'b', onClick: async () => { try { await navigator.clipboard.writeText(ta.value); aviso('aviso-mem', 'ok', 'Texto copiado.'); } catch (_) { ta.focus(); ta.select(); aviso('aviso-mem', 'info', 'Texto selecionado: use Ctrl+C.'); } } }, 'Copiar')];
+        if (modo === 'sessao') acoes.push(el('button', { class: 'b leve', onClick: () => apagarTexto(m) }, 'Apagar só o texto (manter o resumo)'));
+        lista.append(el('div', { class: 'cartao' }, el('p', { class: 'dica' }, modo === 'resumo' ? 'Resumo desta sessão.' : 'Texto anonimizado da sessão, como foi guardado.'), ta, el('div', { class: 'linha' }, acoes)));
+      }
     }
     $('b-apagar-paciente').hidden = !ms.length;
     sincronizarCampos();
@@ -505,12 +529,16 @@
   async function salvarMemoria() {
     if (!dadosOk || !S.codigo.trim() || !S.resumo.trim()) return;
     const id = slug(S.codigo) + '_' + Date.now().toString(36);
-    const doc = { codigo: S.codigo.trim(), slug: slug(S.codigo), sessao: S.sessao.trim(), data: S.data, resumo: seguro(S.resumo).trim(), criado: new Date().toISOString() };
-    try { await sub('memoria').doc(id).set(doc); memoria.push(Object.assign({ id }, doc)); S.resumo = ''; aviso('aviso-mem', 'ok', 'Resumo salvo na memória.'); renderMemoria(); }
+    const guardar = $('f-guardar-texto').checked && !!S.anon.trim();
+    const doc = { codigo: S.codigo.trim(), slug: slug(S.codigo), sessao: S.sessao.trim(), data: S.data, resumo: seguro(S.resumo).trim(), temTexto: guardar, criado: new Date().toISOString() };
+    try {
+      if (guardar) { if (N.conferirEnvio([['texto da sessão', S.anon]], nomesP(), nomesO(), S.termo).length) { aviso('aviso-mem', 'erro', 'Ainda há dados pessoais no texto anonimizado. Corrija na aba 1 antes de guardar o texto.'); return; } await sub('sessoes').doc(id).set({ texto: S.anon }); }
+      await sub('memoria').doc(id).set(doc); memoria.push(Object.assign({ id }, doc)); if (guardar) textos[id] = S.anon;
+      S.resumo = ''; $('f-guardar-texto').checked = false; aviso('aviso-mem', 'ok', guardar ? 'Resumo e texto anonimizado salvos na memória.' : 'Resumo salvo na memória.'); renderMemoria(); }
     catch (e) { aviso('aviso-mem', 'erro', msgDb(e)); }
   }
   async function apagarSessao(m) {
-    try { await sub('memoria').doc(m.id).delete(); memoria = memoria.filter((x) => x.id !== m.id); renderMemoria(); } catch (e) { aviso('aviso-mem', 'erro', msgDb(e)); }
+    try { if (m.temTexto) await sub('sessoes').doc(m.id).delete(); await sub('memoria').doc(m.id).delete(); memoria = memoria.filter((x) => x.id !== m.id); delete aberta[m.id]; delete textos[m.id]; renderMemoria(); } catch (e) { aviso('aviso-mem', 'erro', msgDb(e)); }
   }
   async function apagarPaciente() {
     if (!window.confirm || true) { /* confirm() é bloqueado no quadro da página: pedimos um segundo clique */ }
@@ -540,8 +568,9 @@
   }
   async function exportarCopia() {
     if (!svc.downloads) { aviso('aviso-backup', 'alerta', 'O download não está disponível aqui.'); return; }
-    const dados = { app: 'assistente-de-sessao', versao: 1, config: { termo: S.termo, aviso: S.aviso, qualidade: S.qualidade, hist: S.hist }, memoria: memoria.map(({ id, ...r }) => Object.assign({ id }, r)), modelos };
-    try { await svc.downloads.save({ filename: 'copia-assistente-' + hojeISO() + '.json', data: JSON.stringify(dados, null, 1) }); aviso('aviso-backup', 'ok', 'Cópia enviada para o seu computador.'); }
+    const dados = { app: 'assistente-de-sessao', versao: 2, config: { termo: S.termo, aviso: S.aviso, qualidade: S.qualidade, hist: S.hist }, memoria: memoria.map(({ id, ...r }) => Object.assign({ id }, r)), modelos, sessoes: {} };
+    try {
+      for (const m of memoria.filter((x) => x.temTexto)) { const d = await sub('sessoes').doc(m.id).get(); if (d.exists) dados.sessoes[m.id] = d.data().texto || ''; } await svc.downloads.save({ filename: 'copia-assistente-' + hojeISO() + '.json', data: JSON.stringify(dados, null, 1) }); aviso('aviso-backup', 'ok', 'Cópia enviada para o seu computador.'); }
     catch (e) { aviso('aviso-backup', 'info', e && e.code === 'declined' ? 'Download cancelado.' : 'Não consegui baixar a cópia.'); }
   }
   async function importarCopia() {
@@ -552,6 +581,7 @@
       if (!dadosOk) throw new Error('Seus dados estão indisponíveis.');
       let n = 0;
       for (const m of d.memoria || []) { const { id, ...r } = m; await sub('memoria').doc(id).set(r); memoria = memoria.filter((x) => x.id !== id).concat([Object.assign({ id }, r)]); n++; }
+      for (const [id, texto] of Object.entries(d.sessoes || {})) { await sub('sessoes').doc(id).set({ texto }); textos[id] = texto; }
       for (const [t, texto] of Object.entries(d.modelos || {})) { await sub('modelos').doc(t).set({ texto }); modelos[t] = texto; }
       if (d.config) { Object.assign(S, d.config); await salvarCfg(); }
       aviso('aviso-backup', 'ok', 'Cópia restaurada: ' + n + ' sessão(ões) de memória.'); renderTudo();

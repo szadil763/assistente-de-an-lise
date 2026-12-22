@@ -84,6 +84,9 @@ button.b:disabled { opacity: .5; cursor: not-allowed; }
 .lista { display: flex; flex-direction: column; gap: 8px; }
 .item { display: flex; gap: 12px; align-items: center; justify-content: space-between; border: 1px solid var(--linha); border-radius: 10px; padding: 10px 14px; }
 .item > div { min-width: 0; }
+.item { flex-wrap: wrap; }
+button.b.leve.ativo { background: var(--acento); color: #fff; border-color: var(--acento); }
+button.b:disabled { opacity: .45; cursor: not-allowed; }
 .item .t { font-weight: 600; overflow-wrap: anywhere; }
 .item .m { color: var(--suave); font-size: .88rem; }
 .pend { display: grid; grid-template-columns: 2fr 1.4fr 1.4fr; gap: 10px; border: 1px dashed var(--linha); border-radius: 10px; padding: 10px 14px; }
@@ -222,6 +225,7 @@ details > summary { cursor: pointer; font-weight: 600; color: var(--acento-forte
       <div id="aviso-mem" class="aviso"></div>
       <div class="linha"><button class="b principal" id="b-resumo">Propor resumo da sessão</button></div>
       <textarea id="f-resumo" rows="5" class="leitura" placeholder="O resumo aparece aqui para você revisar."></textarea>
+      <label class="marca-linha" style="flex-direction:row;align-items:flex-start;gap:8px;font-weight:500"><input type="checkbox" id="f-guardar-texto" style="width:auto;margin-top:4px"><span>Guardar também o <strong>texto anonimizado</strong> desta sessão, para poder abri-lo depois. <small>Fica só na sua conta. Sem isso, só o resumo é guardado.</small></span></label>
       <div class="linha"><button class="b principal" id="b-salvar-mem" disabled>Salvar na memória</button></div>
     </div>
     <div class="cartao">
